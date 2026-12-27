@@ -1,0 +1,6 @@
+!docs/eval/
+!docs/eval/**
+/.helixharness/
+**/node_modules/
+**/dist/
+**/target/
