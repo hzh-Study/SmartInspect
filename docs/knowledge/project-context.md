@@ -3,7 +3,7 @@
 - project-mode: greenfield
 - **项目目标**　智巡云 SmartInspect 是个人简历作品。以星辰科技产业园为模拟企业，演示从设备巡检到报修、派单、维修和验收的全过程。
 - **业务域**　单企业园区设备巡检与维修。
-- **判定依据**　当前仓库尚无稳定业务代码，按首版基线设计评审。评审以基线架构合理性、可扩展性、运维可行性为主，不以历史兼容性为主。
+- **当前状态**　首版业务功能已实现并通过自动化构建和测试；容器、性能和真机验收仍待验证。
 
 ## 已确认需求
 
@@ -11,27 +11,27 @@
 
 ## 首版设计
 
-以下为 [SmartInspect PRD 1.1](../../SmartInspect-PRD.md) 的拟定方案，尚未实现。
+首版依据 [SmartInspect PRD 1.1](../../SmartInspect-PRD.md) 实现。
 
-- **架构风格**　Java 模块化单体，为微信小程序和 Web 管理端提供后端服务。
-- **技术栈**　后端拟采用 Java 21、Spring Boot 4、Maven、Spring Security 和 Spring Data JPA。数据层拟采用 PostgreSQL 和 Flyway，文件存储拟使用 SeaweedFS 的 S3 接口。
-- **客户端**　微信小程序拟采用 uni-app、Vue 3、TypeScript 和 Pinia。Web 管理端拟采用 Vue 3、Vite、TypeScript 和 Element Plus。
-- **环境**　计划支持本地直接运行应用及依赖，部署和容器验收保留 Docker Compose，使用 Nginx 作为部署入口。
+- **架构风格**　Spring Boot 模块化单体，为微信小程序和 Web 管理端提供服务；模块覆盖账号、设备台账、巡检计划、巡检提交和维修流程。
+- **数据与文件**　使用 PostgreSQL、Flyway 迁移和 SeaweedFS S3 接口存储照片。
+- **客户端**　微信小程序使用 uni-app；Web 管理端使用 Vue 3、Vite 和 TypeScript。客户端保存离线草稿和待同步队列，服务端按提交标识去重。
+- **环境**　支持本地开发；部署配置使用 Docker Compose 和 Nginx，容器验收仍待执行。
 
 ## 运行方式
 
-以下命令是计划中的入口，需等 Compose 配置落地后验证。
+本地运行步骤见 [本地启动说明](../local-startup.md)。以下容器命令已提供配置，仍需在 Docker 环境中验证。
 
-| 目标 | 计划命令 |
+| 目标 | 命令 |
 | --- | --- |
 | 构建并启动演示环境 | `docker compose --profile demo up -d --build` |
 | 构建微信小程序 | `docker compose run --rm mp-build` |
 
 ## 测试入口
 
-后端计划使用 JUnit、Spring Boot Test 和独立 PostgreSQL 测试数据库，本地运行不依赖测试容器，容器环境可另行验证。微信小程序计划在真机上预加载巡检任务，断网记录异常，分别选择报修和不报修，再联网重试，核对报修选择和记录数量。
+后端在 `backend` 目录执行 `mvn -q clean test`；管理端在 `admin-web` 执行 `npm run build` 和 `npx playwright test`；小程序在 `mini-program` 执行 `npm test` 和 `npm run build:mp-weixin`。上述自动化命令已通过。真机仍需验证预加载、断网记录、报修选择和联网重试。
 
 ## 待确认项
 
-- 开发、测试与部署环境的实际启动命令，以及演示和小程序构建命令的验证结果。<!-- TODO: 待确认 -->
-- 后端与前端的具体测试命令、小程序真机测试步骤及测试数据。<!-- TODO: 待确认 -->
+- Docker Compose 构建、容器重建及卷备份恢复。
+- k6 实际性能采样、iOS/Android 真机验收及两次五分钟演示录屏。
