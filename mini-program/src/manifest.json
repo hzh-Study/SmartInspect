@@ -1,0 +1,10 @@
+{
+  "name": "SmartInspect",
+  "appid": "__UNI__SMARTINSPECT",
+  "description": "智巡云园区设备巡检",
+  "versionName": "0.1.0",
+  "versionCode": "10",
+  "transformPx": false,
+  "mp-weixin": { "appid": "", "setting": { "urlCheck": false, "es6": true }, "usingComponents": true },
+  "h5": { "router": { "mode": "hash" } }
+}

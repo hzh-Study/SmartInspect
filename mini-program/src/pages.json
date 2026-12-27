@@ -1,0 +1,7 @@
+{
+  "pages": [
+    { "path": "pages/login/index", "style": { "navigationBarTitleText": "智巡云登录" } },
+    { "path": "pages/workbench/index", "style": { "navigationBarTitleText": "工作台" } }
+  ],
+  "globalStyle": { "navigationBarTextStyle": "black", "navigationBarBackgroundColor": "#ffffff", "backgroundColor": "#f4f7fb" }
+}
