@@ -1,0 +1,212 @@
+{
+  "created_at": "2026-12-27T17:26:26.000Z",
+  "entries": [
+    {
+      "actor": {
+        "user_name": null,
+        "user_name_source": "unavailable"
+      },
+      "artifacts": [
+        "docs/specs/active/SmartInspect-PRD.md/spec.md",
+        "docs/specs/active/SmartInspect-PRD.md/tasks.md"
+      ],
+      "attempt": 1,
+      "checkpoint": {
+        "base_commit": "785b1bda2c7e275bb22754555843c7179c4de6e2",
+        "code_resolution": "branch",
+        "head_commit": "785b1bda2c7e275bb22754555843c7179c4de6e2",
+        "merge_base_commit": "39adb2c48eae27d5c08bbda59d8f6ce76b7f0d94",
+        "source_branch": "feature/smartinspect-mvp",
+        "target_branch": "master",
+        "working_tree_dirty": true
+      },
+      "command": "propose",
+      "end_reason": "workflow_completed",
+      "ended_at": "2026-12-27T17:30:20.653Z",
+      "entry_id": "entry-1018bf9c86b5c976",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {},
+      "session_hash": "session-3462ce5f47ac51e9567adf7a910dffe3",
+      "stage_kind": "requirement",
+      "started_at": "2026-12-27T17:26:26.000Z",
+      "status": "completed",
+      "trigger": "user_command"
+    },
+    {
+      "actor": {
+        "user_name": null,
+        "user_name_source": "unavailable"
+      },
+      "artifacts": [],
+      "attempt": 1,
+      "checkpoint": {
+        "base_commit": "785b1bda2c7e275bb22754555843c7179c4de6e2",
+        "code_resolution": "branch",
+        "head_commit": "785b1bda2c7e275bb22754555843c7179c4de6e2",
+        "merge_base_commit": "39adb2c48eae27d5c08bbda59d8f6ce76b7f0d94",
+        "source_branch": "feature/smartinspect-mvp",
+        "target_branch": "master",
+        "working_tree_dirty": true
+      },
+      "command": "apply",
+      "end_reason": "stage_restarted",
+      "ended_at": "2026-12-28T15:50:14.840Z",
+      "entry_id": "entry-5f03c5f4f0232227",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {},
+      "session_hash": "session-3462ce5f47ac51e9567adf7a910dffe3",
+      "stage_kind": "coding",
+      "started_at": "2026-12-27T17:32:52.479Z",
+      "status": "partial",
+      "trigger": "user_command"
+    },
+    {
+      "actor": {
+        "user_name": null,
+        "user_name_source": "unavailable"
+      },
+      "artifacts": [
+        "docs/specs/active/SmartInspect-PRD.md/verify-report.md"
+      ],
+      "attempt": 2,
+      "checkpoint": {
+        "base_commit": "785b1bda2c7e275bb22754555843c7179c4de6e2",
+        "code_resolution": "branch",
+        "head_commit": "785b1bda2c7e275bb22754555843c7179c4de6e2",
+        "merge_base_commit": "39adb2c48eae27d5c08bbda59d8f6ce76b7f0d94",
+        "source_branch": "feature/smartinspect-mvp",
+        "target_branch": "master",
+        "working_tree_dirty": true
+      },
+      "command": "apply",
+      "end_reason": "workflow_completed",
+      "ended_at": "2026-12-28T16:39:05.623Z",
+      "entry_id": "entry-401278c54fdc7492",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {
+        "must_fix_rounds": 0,
+        "spec_verdict": "APPROVE",
+        "standards_verdict": "APPROVE",
+        "verification": "passed"
+      },
+      "session_hash": "session-3462ce5f47ac51e9567adf7a910dffe3",
+      "stage_kind": "coding",
+      "started_at": "2026-12-28T15:50:15.172Z",
+      "status": "completed",
+      "trigger": "user_command"
+    },
+    {
+      "actor": {
+        "user_name": null,
+        "user_name_source": "unavailable"
+      },
+      "artifacts": [
+        "docs/specs/completed/SmartInspect-PRD.md/spec.md",
+        "docs/specs/completed/SmartInspect-PRD.md/tasks.md",
+        "docs/specs/completed/SmartInspect-PRD.md/verify-report.md"
+      ],
+      "attempt": 1,
+      "checkpoint": {
+        "archive_scope_sha256": "4a28c4375e25802c3c7770ff911bc601a9a1c877e7b6bb4bd5eab23fb95423b5",
+        "base_commit": "785b1bda2c7e275bb22754555843c7179c4de6e2",
+        "code_resolution": "commit",
+        "head_commit": "4c7669d2fc1a94407bd730f6a3404cd7e261a3a2",
+        "implementation_commit_id": "4c7669d2fc1a94407bd730f6a3404cd7e261a3a2",
+        "review_fixed_point": "785b1bda2c7e275bb22754555843c7179c4de6e2",
+        "review_head": "785b1bda2c7e275bb22754555843c7179c4de6e2",
+        "review_scope_sha256": "658da3832118166f5da3d7d2f1710c978e3ffa1cf0e8ab5e34bb957a71e68195",
+        "reviewed_paths": [
+          "admin-web/src/App.vue",
+          "admin-web/src/OrganizationPanel.vue",
+          "admin-web/test-results/.last-run.json",
+          "admin-web/tests/smoke.spec.ts",
+          "backend/src/main/java/com/smartinspect/SecurityConfiguration.java",
+          "backend/src/main/java/com/smartinspect/auth/AdminAccountController.java",
+          "backend/src/main/java/com/smartinspect/auth/AppUser.java",
+          "backend/src/main/java/com/smartinspect/auth/AppUserRepository.java",
+          "backend/src/main/java/com/smartinspect/auth/AuthController.java",
+          "backend/src/main/java/com/smartinspect/auth/Department.java",
+          "backend/src/main/java/com/smartinspect/auth/DepartmentRepository.java",
+          "backend/src/main/java/com/smartinspect/auth/Enterprise.java",
+          "backend/src/main/java/com/smartinspect/auth/EnterpriseRepository.java",
+          "backend/src/main/java/com/smartinspect/auth/OrganizationController.java",
+          "backend/src/main/java/com/smartinspect/auth/PlatformController.java",
+          "backend/src/main/java/com/smartinspect/catalog/CatalogController.java",
+          "backend/src/main/java/com/smartinspect/catalog/DeviceCategory.java",
+          "backend/src/main/java/com/smartinspect/catalog/DeviceCategoryRepository.java",
+          "backend/src/main/java/com/smartinspect/catalog/Equipment.java",
+          "backend/src/main/java/com/smartinspect/catalog/FacilityLocation.java",
+          "backend/src/main/java/com/smartinspect/catalog/FacilityLocationRepository.java",
+          "backend/src/main/java/com/smartinspect/planning/InspectionPlan.java",
+          "backend/src/main/java/com/smartinspect/planning/PlanningController.java",
+          "backend/src/main/java/com/smartinspect/planning/ScheduleRunner.java",
+          "backend/src/main/resources/db/migration/V26__account_enterprise.sql",
+          "backend/src/main/resources/db/migration/V27__enterprise_registry.sql",
+          "backend/src/main/resources/db/migration/V28__enterprise_employee_identity.sql",
+          "backend/src/main/resources/db/migration/V29__legacy_business_enterprise.sql",
+          "backend/src/main/resources/db/migration/V30__departments.sql",
+          "backend/src/main/resources/db/migration/V31__custom_roles.sql",
+          "backend/src/main/resources/db/migration/V32__account_department.sql",
+          "backend/src/main/resources/db/migration/V33__default_department.sql",
+          "backend/src/main/resources/db/migration/V34__tenant_row_security.sql",
+          "backend/src/main/resources/db/migration/V35__tenant_catalog_uniqueness.sql",
+          "backend/src/main/resources/db/migration/V36__business_permission_scope_rls.sql",
+          "backend/src/main/resources/db/migration/V37__legacy_role_permission_compatibility.sql",
+          "backend/src/main/resources/db/migration/V38__trusted_admin_and_system_rls.sql",
+          "backend/src/main/resources/db/migration/V39__default_business_compatibility.sql",
+          "backend/src/main/resources/db/migration/V40__location_scope_rls.sql",
+          "backend/src/main/resources/db/migration/V41__location_scope_closure.sql",
+          "backend/src/main/resources/db/migration/V42__scoped_plan_creation.sql",
+          "backend/src/main/resources/db/migration/V43__plan_insert_return_scope.sql",
+          "backend/src/main/resources/db/migration/V44__scoped_location_creation.sql",
+          "backend/src/main/resources/db/migration/V45__seed_location_path_before_insert.sql",
+          "backend/src/main/resources/db/migration/V46__location_insert_return_scope.sql",
+          "backend/src/main/resources/db/migration/V47__incremental_location_path_refresh.sql",
+          "backend/src/main/resources/db/migration/V48__admin_plan_rls_bypass.sql",
+          "backend/src/test/java/com/smartinspect/auth/AccountManagementTest.java",
+          "backend/src/test/java/com/smartinspect/auth/EnterpriseLoginTest.java",
+          "backend/src/test/java/com/smartinspect/auth/EnterpriseMigrationTest.java",
+          "backend/src/test/java/com/smartinspect/auth/FirstLoginTest.java",
+          "backend/src/test/java/com/smartinspect/auth/OrganizationManagementTest.java",
+          "backend/src/test/java/com/smartinspect/catalog/CatalogManagementTest.java",
+          "backend/src/test/java/com/smartinspect/catalog/StatsControllerTest.java",
+          "backend/src/test/java/com/smartinspect/inspections/InspectionSubmissionTest.java",
+          "backend/src/test/java/com/smartinspect/planning/PlanningTest.java",
+          "backend/src/test/java/com/smartinspect/repairs/RepairOrderTest.java",
+          "mini-program/src/offline-store.test.ts",
+          "mini-program/src/offline-store.ts",
+          "mini-program/src/pages/login/index.vue",
+          "mini-program/src/pages/workbench/index.vue"
+        ],
+        "working_tree_dirty": true
+      },
+      "command": "archive",
+      "end_reason": "workflow_completed",
+      "ended_at": "2026-12-28T17:35:26.121Z",
+      "entry_id": "entry-70154f86e9be5a69",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {},
+      "session_hash": "session-3462ce5f47ac51e9567adf7a910dffe3",
+      "stage_kind": "archive",
+      "started_at": "2026-12-28T16:54:00.395Z",
+      "status": "completed",
+      "trigger": "user_command"
+    }
+  ],
+  "feature": "SmartInspect-PRD.md",
+  "last_updated": "2026-12-28T17:35:26.121Z",
+  "project": {
+    "name": "SmartInspect"
+  },
+  "requirement": {
+    "id": "req_514409998e667fff1c53f646",
+    "name": "SmartInspect-PRD.md"
+  },
+  "schema": "helixharness-eval-ledger/1.0",
+  "schema_version": "1.0",
+  "status": "archived"
+}
