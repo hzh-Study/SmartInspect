@@ -45,7 +45,10 @@ Cursor / Antigravity 使用 `/helix-propose <feature> <requirement-or-path> --lo
 
 ## Agent 工作规则
 
+- 默认在当前项目目录内开发，切换分支时优先复用当前工作区。确需独立 Git 工作区（worktree）时，只能放在主仓库根目录下的 `.worktrees/<分支简称>/`，并确认该目录已被 Git 忽略。禁止在项目的父目录创建并列工作区或仓库副本。
 - 先读 `docs/harness/index.md` 和 `docs/knowledge/index.md`，按“加载时机”选择与任务相关的文件。Propose 和 Apply 必读 [项目上下文](docs/knowledge/project-context.md)。
 - 保留用户已有内容。以当前需求及已确认约束为准，区分拟定方案与已验证的实现。完整命令以插件 `commands/` 为准。
 - 实现、验证和归档均须有实际工件证据。Apply 执行 Standards 和 Spec 双轴评审。
 - 归档前展示知识修改建议，按用户确认的范围更新。提交和推送遵循当前命令的授权规则。
+
+- Git 提交身份未配置时，自行使用仓库本地身份 SmartInspect Developer <smartinspect-dev@users.noreply.github.com>，无需询问用户；已有身份保持不变。
