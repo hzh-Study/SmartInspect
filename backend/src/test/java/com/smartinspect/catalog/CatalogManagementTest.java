@@ -186,7 +186,7 @@ class CatalogManagementTest {
 
     private MockHttpSession login(String employeeNo, String password, String channel) throws Exception {
         MvcResult result = mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json")
-                .content("{\"employeeNo\":\"" + employeeNo + "\",\"password\":\"" + password + "\",\"channel\":\"" + channel + "\"}"))
+                .content("{\"enterpriseCode\":\"default\",\"employeeNo\":\"" + employeeNo + "\",\"password\":\"" + password + "\",\"channel\":\"" + channel + "\"}"))
             .andExpect(status().isOk()).andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);
     }

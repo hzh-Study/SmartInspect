@@ -33,7 +33,7 @@ class FirstLoginTest {
         MvcResult login = mvc.perform(post("/api/auth/login")
                 .with(csrf())
                 .contentType("application/json")
-                .content("{\"employeeNo\":\"admin\",\"password\":\"Initial-Admin-Password!\"}"))
+                .content("{\"enterpriseCode\":\"default\",\"employeeNo\":\"admin\",\"password\":\"Initial-Admin-Password!\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.mustChangePassword").value(true))
             .andExpect(jsonPath("$.roles[0]").value("ADMIN"))

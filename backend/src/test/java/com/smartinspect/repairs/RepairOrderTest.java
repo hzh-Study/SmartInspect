@@ -338,7 +338,7 @@ class RepairOrderTest {
 
     private MockHttpSession login(String employeeNo, String password) throws Exception {
         MvcResult result = mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json")
-                .content("{\"employeeNo\":\"" + employeeNo + "\",\"password\":\"" + password + "\",\"channel\":\"MOBILE\"}"))
+                .content("{\"enterpriseCode\":\"default\",\"employeeNo\":\"" + employeeNo + "\",\"password\":\"" + password + "\",\"channel\":\"MOBILE\"}"))
             .andExpect(status().isOk()).andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);
     }

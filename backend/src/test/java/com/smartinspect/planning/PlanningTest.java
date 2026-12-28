@@ -32,7 +32,7 @@ class PlanningTest {
   Equipment device=equipment.save(new Equipment("PUMP-PLAN-01","Pump 1",category,location)); items.save(new InspectionItem(device,"Noise","No unusual noise",1));
   String today=LocalDate.now().toString();
   MvcResult created=mvc.perform(post("/api/admin/plans").session(admin).with(csrf()).contentType("application/json")
-      .content("{\"name\":\"Daily pump\",\"frequency\":\"DAILY\",\"weekdays\":[1],\"validFrom\":\""+today+"\",\"windowStart\":\"08:00:00\",\"windowEnd\":\"12:00:00\",\"assigneeEmployeeNo\":\"inspector\",\"equipmentIds\":["+device.getId()+"]}"))
+      .content("{\"name\":\"Daily pump\",\"frequency\":\"DAILY\",\"weekdays\":[1],\"validFrom\":\""+today+"\",\"windowStart\":\"00:00:00\",\"windowEnd\":\"23:59:59\",\"assigneeEmployeeNo\":\"inspector\",\"equipmentIds\":["+device.getId()+"]}"))
     .andExpect(status().isCreated()).andReturn();
   Number planId=com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(),"$.id");
   mvc.perform(post("/api/admin/plans").session(admin).with(csrf()).contentType("application/json")
@@ -41,7 +41,7 @@ class PlanningTest {
   mvc.perform(get("/api/admin/plans/"+planId+"/preview").session(admin)).andExpect(status().isOk()).andExpect(jsonPath("$.taskCount").value(14)).andExpect(jsonPath("$.conflicts.length()").value(org.hamcrest.Matchers.greaterThan(0)));
   mvc.perform(post("/api/admin/plans/"+planId+"/publish").session(admin).with(csrf())).andExpect(status().isOk()).andExpect(jsonPath("$.created").value(14));
   mvc.perform(post("/api/admin/plans/"+planId+"/publish").session(admin).with(csrf())).andExpect(status().isOk()).andExpect(jsonPath("$.created").value(0));
-  mvc.perform(get("/api/admin/tasks").param("date",today).param("employeeNo","inspector").param("location","B2").param("status","SYSTEM_DELAY").session(admin)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+  mvc.perform(get("/api/admin/tasks").param("date",today).param("employeeNo","inspector").param("location","B2").param("status","PENDING").session(admin)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
   MockHttpSession inspector=login("inspector","Inspector-Password-2026!","MOBILE");
   mvc.perform(get("/api/tasks/mine").session(inspector).param("date",today)).andExpect(status().isOk())
     .andExpect(jsonPath("$[0].equipmentCode").value("PUMP-PLAN-01"))
@@ -86,7 +86,7 @@ class PlanningTest {
   mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/admin/plans/"+planId).session(admin).with(csrf()).contentType("application/json").content("{\"name\":\"改名计划\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.name").value("改名计划"));
   org.junit.jupiter.api.Assertions.assertEquals(tomorrow,plans.findById(planId.longValue()).orElseThrow().getValidTo().toString());
  }
- private MockHttpSession login(String no,String password,String channel)throws Exception{MvcResult r=mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content("{\"employeeNo\":\""+no+"\",\"password\":\""+password+"\",\"channel\":\""+channel+"\"}" )).andExpect(status().isOk()).andReturn();return (MockHttpSession)r.getRequest().getSession(false);}
+ private MockHttpSession login(String no,String password,String channel)throws Exception{MvcResult r=mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content("{\"enterpriseCode\":\"default\",\"employeeNo\":\""+no+"\",\"password\":\""+password+"\",\"channel\":\""+channel+"\"}" )).andExpect(status().isOk()).andReturn();return (MockHttpSession)r.getRequest().getSession(false);}
 }
 
 

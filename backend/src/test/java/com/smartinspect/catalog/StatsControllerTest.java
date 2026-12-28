@@ -35,10 +35,10 @@ class StatsControllerTest {
   InspectionTask pending=new InspectionTask(plan,device,start.withDayOfMonth(10));pending.addItem("Noise","Quiet",1);tasks.save(pending);
   InspectionTask cancelled=new InspectionTask(plan,device,start.withDayOfMonth(11));cancelled.addItem("Noise","Quiet",1);cancelled.cancel("演示","admin");tasks.save(cancelled);
   InspectionTask delayed=new InspectionTask(plan,device,start.withDayOfMonth(12));delayed.addItem("Noise","Quiet",1);delayed.markSystemDelayed();tasks.save(delayed);
-  InspectionTask future=new InspectionTask(plan,device,start.withDayOfMonth(28));future.addItem("Noise","Quiet",1);tasks.save(future);
+  InspectionTask future=new InspectionTask(plan,device,start.plusMonths(1).withDayOfMonth(1));future.addItem("Noise","Quiet",1);tasks.save(future);
   mvc.perform(get("/api/admin/stats").param("from",start.toString()).param("to",start.withDayOfMonth(start.lengthOfMonth()).toString()).session(admin)).andExpect(status().isOk())
    .andExpect(jsonPath("$.dueTasks").value(10)).andExpect(jsonPath("$.onTimeTasks").value(8)).andExpect(jsonPath("$.lateTasks").value(1)).andExpect(jsonPath("$.missedTasks").value(2)).andExpect(jsonPath("$.notSubmittedTasks").value(1))
    .andExpect(jsonPath("$.completionRate").value(90.0)).andExpect(jsonPath("$.onTimeRate").value(80.0)).andExpect(jsonPath("$.missedRate").value(20.0)).andExpect(jsonPath("$.systemDelayedTasks").value(1));
  }
- private MockHttpSession login(String no,String password,String channel)throws Exception{var r=mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content("{\"employeeNo\":\""+no+"\",\"password\":\""+password+"\",\"channel\":\""+channel+"\"}")).andExpect(status().isOk()).andReturn();return (MockHttpSession)r.getRequest().getSession(false);}
+ private MockHttpSession login(String no,String password,String channel)throws Exception{var r=mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content("{\"enterpriseCode\":\"default\",\"employeeNo\":\""+no+"\",\"password\":\""+password+"\",\"channel\":\""+channel+"\"}")).andExpect(status().isOk()).andReturn();return (MockHttpSession)r.getRequest().getSession(false);}
 }

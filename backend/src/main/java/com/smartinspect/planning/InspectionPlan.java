@@ -9,6 +9,7 @@ import java.util.List;
 @Entity @Table(name = "inspection_plan")
 public class InspectionPlan {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
+    @Column(name = "enterprise_code", nullable = false, length = 64) private String enterpriseCode = "default";
     @Column(nullable = false, length = 120) private String name;
     @Column(nullable = false, length = 10) private String frequency;
     @Column(name = "weekdays", nullable = false, length = 20) private String weekdays;
@@ -23,6 +24,10 @@ public class InspectionPlan {
     protected InspectionPlan() {}
     public InspectionPlan(String name, String frequency, String weekdays, LocalDate validFrom, LocalDate validTo, LocalTime windowStart, LocalTime windowEnd, String assigneeEmployeeNo) {
         this.name=name; this.frequency=frequency; this.weekdays=weekdays; this.validFrom=validFrom; this.validTo=validTo; this.windowStart=windowStart; this.windowEnd=windowEnd; this.assigneeEmployeeNo=assigneeEmployeeNo;
+    }
+    public InspectionPlan(String enterpriseCode, String name, String frequency, String weekdays, LocalDate validFrom, LocalDate validTo, LocalTime windowStart, LocalTime windowEnd, String assigneeEmployeeNo) {
+        this(name, frequency, weekdays, validFrom, validTo, windowStart, windowEnd, assigneeEmployeeNo);
+        this.enterpriseCode=enterpriseCode;
     }
     public void addDevice(Equipment equipment) { devices.add(new PlanEquipment(this, equipment)); }
     public Long getId(){return id;} public String getName(){return name;} public String getFrequency(){return frequency;} public String getWeekdays(){return weekdays;}

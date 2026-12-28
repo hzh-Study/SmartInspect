@@ -1,7 +1,7 @@
 package com.smartinspect.catalog;
 
 import jakarta.persistence.*;
-@Entity @Table(name = "equipment", uniqueConstraints = @UniqueConstraint(name = "uk_equipment_code", columnNames = "code"))
+@Entity @Table(name = "equipment", uniqueConstraints = @UniqueConstraint(name = "uk_equipment_enterprise_code", columnNames = {"enterprise_code", "code"}))
 public class Equipment {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     @Column(nullable = false, length = 64) private String code;

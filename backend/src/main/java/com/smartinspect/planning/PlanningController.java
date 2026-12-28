@@ -35,31 +35,41 @@ class PlanningController {
     private final InspectionItemRepository items;
     private final AppUserRepository users;
     private final com.smartinspect.repairs.RepairOrderRepository repairs;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     PlanningController(InspectionPlanRepository plans, InspectionTaskRepository tasks, ScheduleFailureRepository failures,
-            EquipmentRepository equipment, InspectionItemRepository items, AppUserRepository users,com.smartinspect.repairs.RepairOrderRepository repairs) {
-        this.plans=plans; this.tasks=tasks; this.failures=failures; this.equipment=equipment; this.items=items; this.users=users; this.repairs=repairs;
+            EquipmentRepository equipment, InspectionItemRepository items, AppUserRepository users,com.smartinspect.repairs.RepairOrderRepository repairs, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.plans=plans; this.tasks=tasks; this.failures=failures; this.equipment=equipment; this.items=items; this.users=users; this.repairs=repairs; this.jdbc=jdbc;
     }
 
     @GetMapping("/api/admin/plans")
     List<PlanView> listPlans() { return plans.findAll().stream().map(PlanView::from).toList(); }
 
     @PostMapping("/api/admin/plans") @ResponseStatus(HttpStatus.CREATED)
-    PlanView create(@Valid @RequestBody CreatePlan input) {
+    PlanView create(@Valid @RequestBody CreatePlan input, Authentication actor) {
         if (!input.frequency().equals("DAILY") && !input.frequency().equals("WEEKLY")) throw bad("计划频率无效");
         if (input.validTo()!=null && input.validTo().isBefore(input.validFrom())) throw bad("结束日期不能早于开始日期");
         if (input.frequency().equals("WEEKLY") && input.weekdays().isEmpty()) throw bad("每周计划至少选择一天");
         if (input.weekdays().stream().anyMatch(day -> day < 1 || day > 7)) throw bad("星期值必须在 1 到 7 之间");
         if (input.windowEnd().compareTo(input.windowStart()) <= 0) throw bad("巡检时间窗口必须在同一天内且结束时间晚于开始时间");
-        AppUser assignee=users.findByEmployeeNo(input.assigneeEmployeeNo()).filter(AppUser::isEnabled).filter(u->u.hasRole(Role.INSPECTOR))
-                .orElseThrow(()->bad("巡检员账号无效或未授予巡检员角色"));
-        InspectionPlan plan=new InspectionPlan(input.name(),input.frequency(),input.weekdays().stream().sorted().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")),input.validFrom(),input.validTo(),input.windowStart(),input.windowEnd(),assignee.getEmployeeNo());
+        String enterprise = (String) actor.getDetails();
+        jdbc.queryForObject("select set_config('smartinspect.enterprise_code', ?, true)", String.class, enterprise);
+        jdbc.queryForObject("select set_config('smartinspect.employee_no', ?, true)", String.class, actor.getName());
+        AppUser assignee=users.findByEnterpriseCodeAndEmployeeNo(enterprise, input.assigneeEmployeeNo()).filter(AppUser::isEnabled)
+                .filter(u->u.hasRole(Role.INSPECTOR) || Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM app_user_custom_role ur JOIN custom_role r ON r.id=ur.role_id JOIN custom_role_permission p ON p.role_id=r.id WHERE ur.user_id=? AND r.enterprise_code=? AND p.permission='INSPECTION_WRITE')", Boolean.class, u.getId(), enterprise)))
+                .orElseThrow(()->bad("巡检员账号无效或未授予巡检权限"));
+        InspectionPlan plan=new InspectionPlan(enterprise,input.name(),input.frequency(),input.weekdays().stream().sorted().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")),input.validFrom(),input.validTo(),input.windowStart(),input.windowEnd(),assignee.getEmployeeNo());
         for(Long id:input.equipmentIds()){
             Equipment device=equipment.findById(id).filter(e->"ENABLED".equals(e.getStatus())).orElseThrow(()->bad("计划中的设备无效或已停用"));
+            Boolean withinAssigneeScope=jdbc.queryForObject("SELECT business_scope_allows(?, (SELECT department_id FROM app_user WHERE enterprise_code=? AND employee_no=?), ?)", Boolean.class, enterprise, enterprise, assignee.getEmployeeNo(), device.getLocation().getId());
+            if(!Boolean.TRUE.equals(withinAssigneeScope))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"计划员工和设备不在同一有效授权范围");
             if(items.findByEquipmentIdOrderBySortOrder(id).isEmpty()) throw bad("每台设备至少需要一个检查项");
             plan.addDevice(device);
         }
-        return PlanView.from(plans.save(plan));
+        jdbc.queryForObject("select set_config('smartinspect.plan_create', 'true', true)", String.class);
+        InspectionPlan saved=plans.saveAndFlush(plan);
+        jdbc.queryForObject("select set_config('smartinspect.plan_create', 'false', true)", String.class);
+        return PlanView.from(saved);
     }
 
     @GetMapping("/api/admin/plans/{planId}/preview")

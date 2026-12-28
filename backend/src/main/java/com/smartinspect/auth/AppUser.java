@@ -20,8 +20,10 @@ import java.util.Set;
 public class AppUser {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @Column(name = "employee_no", nullable = false, unique = true, length = 64)
+    @Column(name = "employee_no", nullable = false, length = 64)
     private String employeeNo;
+    @Column(name = "enterprise_code", nullable = false, length = 64)
+    private String enterpriseCode = "default";
     @Column(nullable = false, length = 120)
     private String name;
     @Column(name = "password_hash", nullable = false, length = 100)
@@ -43,8 +45,13 @@ public class AppUser {
         this.roles = new LinkedHashSet<>(roles);
         this.roles.add(Role.EMPLOYEE);
     }
+    public AppUser(String enterpriseCode, String employeeNo, String name, String passwordHash, Set<Role> roles) {
+        this(employeeNo, name, passwordHash, roles);
+        this.enterpriseCode = enterpriseCode;
+    }
     public Long getId() { return id; }
     public String getEmployeeNo() { return employeeNo; }
+    public String getEnterpriseCode() { return enterpriseCode; }
     public String getName() { return name; }
     public String getPasswordHash() { return passwordHash; }
     public Set<Role> getRoles() { return Set.copyOf(roles); }

@@ -64,7 +64,7 @@ class AccountManagementTest {
         mvc.perform(post("/api/admin/accounts/admin/disable").session(admin).with(csrf()).contentType("application/json").content("{\"reason\":\"测试\"}")).andExpect(status().isConflict());
         mvc.perform(post("/api/admin/accounts/staff/disable").session(admin).with(csrf()).contentType("application/json").content("{\"reason\":\"离职\"}")).andExpect(status().isOk());
         mvc.perform(get("/api/equipment/lookup").param("code","ANY").session(staff)).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content("{\"employeeNo\":\"staff\",\"password\":\"Employee-Password-2026!\",\"channel\":\"MOBILE\"}")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content("{\"enterpriseCode\":\"default\",\"employeeNo\":\"staff\",\"password\":\"Employee-Password-2026!\",\"channel\":\"MOBILE\"}")).andExpect(status().isUnauthorized());
     }
     @Test void roleChangesApplyToExistingSessionsAndProtectLastAdministrator() throws Exception {
         users.save(new AppUser("staff", "员工", encoder.encode("Employee-Password-2026!"), java.util.Set.of(Role.EMPLOYEE,Role.INSPECTOR)));
@@ -115,7 +115,7 @@ class AccountManagementTest {
     private MockHttpSession login(String employeeNo, String password, String channel) throws Exception {
         MvcResult result = mvc.perform(post("/api/auth/login").with(csrf())
                 .contentType("application/json")
-                .content("{\"employeeNo\":\"" + employeeNo + "\",\"password\":\"" + password + "\",\"channel\":\"" + channel + "\"}"))
+                .content("{\"enterpriseCode\":\"default\",\"employeeNo\":\"" + employeeNo + "\",\"password\":\"" + password + "\",\"channel\":\"" + channel + "\"}"))
             .andExpect(status().isOk()).andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);
     }

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { readQueue } from '../../offline-store'
 
-type Session = { employeeNo: string; name: string; roles: string[]; mustChangePassword: boolean }
+type Session = { enterpriseCode:string; employeeNo: string; name: string; roles: string[]; mustChangePassword: boolean }
+const enterpriseCode = ref('default')
 const employeeNo = ref('')
 const password = ref('')
 const busy = ref(false)
@@ -18,8 +20,14 @@ function call<T>(path: string, method: 'GET' | 'POST', data?: unknown, token = '
 async function login() {
   busy.value = true
   try {
+    const current=uni.getStorageSync('smartinspect.session') as Session|undefined
+    if(current&&(current.enterpriseCode!==enterpriseCode.value.trim()||current.employeeNo!==employeeNo.value.trim())){
+      const storage={getItem:(key:string)=>{const value=uni.getStorageSync(key);return typeof value==='string'?value:value==null?'':JSON.stringify(value)},setItem:(key:string,value:string)=>uni.setStorageSync(key,value),removeItem:(key:string)=>uni.removeStorageSync(key)}
+      const unsynced=readQueue(storage,current.enterpriseCode,current.employeeNo).length
+      if(unsynced){const proceed=await new Promise<boolean>(resolve=>uni.showModal({title:'切换企业或账号',content:`当前账号还有 ${unsynced} 条未同步记录。切换后这些记录仍留在原企业和账号下。`,success:result=>resolve(result.confirm),fail:()=>resolve(false)}));if(!proceed)return}
+    }
     const csrf = await call<{ token: string }>('/auth/csrf', 'GET')
-    const session = await call<Session>('/auth/login', 'POST', { employeeNo: employeeNo.value, password: password.value, channel: "MOBILE" }, csrf.token)
+    const session = await call<Session>('/auth/login', 'POST', { enterpriseCode: enterpriseCode.value, employeeNo: employeeNo.value, password: password.value, channel: "MOBILE" }, csrf.token)
     uni.setStorageSync('smartinspect.session', session)
     uni.reLaunch({ url: '/pages/workbench/index' })
   } catch (error) { uni.showToast({ title: (error as Error).message, icon: 'none' }) }
@@ -32,6 +40,7 @@ async function login() {
     <view class="hero"><view class="mark">巡</view><text class="title">智巡云</text><text class="subtitle">园区设备巡检与维修</text></view>
     <view class="form">
       <text class="heading">员工登录</text>
+      <input v-model="enterpriseCode" class="field" placeholder="企业标识" />
       <input v-model="employeeNo" class="field" placeholder="企业工号" />
       <input v-model="password" class="field" password placeholder="密码" @confirm="login" />
       <button class="submit" :loading="busy" @click="login">登录工作台</button>

@@ -5,15 +5,20 @@ import CatalogPanel from './CatalogPanel.vue'
 import PlanPanel from './PlanPanel.vue'
 import DispatchPanel from './DispatchPanel.vue'
 import DeferredPanel from './DeferredPanel.vue'
+import OrganizationPanel from './OrganizationPanel.vue'
 
-type Session = { employeeNo: string; name: string; roles: string[]; mustChangePassword: boolean }
+type Session = { enterpriseCode?: string; employeeNo: string; name: string; roles: string[]; mustChangePassword: boolean }
 type Account = { employeeNo: string; name: string; roles: string[]; enabled: boolean; mustChangePassword: boolean }
 type Stats = { equipmentTotal:number; normal:number; fault:number; repairing:number; disabled:number; from:string; to:string; cutoff:string; dueTasks:number; onTimeTasks:number; lateTasks:number; missedTasks:number; notSubmittedTasks:number; completionRate:number|null; onTimeRate:number|null; missedRate:number|null; systemDelayedTasks:number; overdueTasks:number; completedRepairs:number; closedRepairs:number; averageRepairHours:number|null; newRepairs:number; overdueDetails:{id:number;executeDate:string;equipmentCode:string;assignee:string;status:string}[]; missedDetails:{id:number;executeDate:string;equipmentCode:string;assignee:string;status:string}[]; systemDelayDetails:{id:number;executeDate:string;equipmentCode:string;assignee:string;status:string}[]; pendingAcceptanceDetails:{ticketNo:string;deviceCode:string;status:string;reporter:string;createdAt:string}[]; newAssignmentDetails:{ticketNo:string;deviceCode:string;status:string;reporter:string;createdAt:string}[]; openRepairDetails:{ticketNo:string;deviceCode:string;status:string;reporter:string;createdAt:string}[] }
+const enterpriseCode = ref('default')
 const employeeNo = ref('admin')
 const password = ref('')
 const currentPassword = ref('')
 const newPassword = ref('')
 const session = ref<Session | null>(null)
+const platformMode = ref(false), platformLoggedIn = ref(false)
+const platformUsername = ref(''), platformPassword = ref('')
+const createdEnterpriseCode = ref(''), createdEnterpriseName = ref(''), createdAdminNo = ref(''), createdAdminName = ref(''), createdAdminPassword = ref('')
 const busy = ref(false)
 let csrfToken = ''
 const accounts = ref<Account[]>([])
@@ -26,14 +31,14 @@ const firstPassword = ref('')
 const accountReason = ref<Record<string,string>>({}),handoverInspector=ref<Record<string,string>>({}),handoverTechnician=ref<Record<string,string>>({}),handoverOwner=ref<Record<string,string>>({}),editRoles=ref<Record<string,string[]>>({})
 const needsChange = computed(() => session.value?.mustChangePassword ?? false)
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
+async function request<T>(path: string, body?: unknown, method?: 'POST' | 'PUT'): Promise<T> {
   if (!csrfToken) {
     const csrfResponse = await fetch('/api/auth/csrf', { credentials: 'same-origin' })
     const csrf = await csrfResponse.json()
     csrfToken = csrf.token
   }
   const response = await fetch(`/api${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
+    method: body === undefined ? 'GET' : (method || 'POST'),
     headers: body === undefined ? {} : { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
     credentials: 'same-origin',
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -75,13 +80,29 @@ async function resetPassword(no: string) {
 async function login() {
   busy.value = true
   try {
-    session.value = await request<Session>('/auth/login', { employeeNo: employeeNo.value, password: password.value, channel: 'ADMIN' })
+    session.value = await request<Session>('/auth/login', { enterpriseCode: enterpriseCode.value, employeeNo: employeeNo.value, password: password.value, channel: 'ADMIN' })
     currentPassword.value = password.value
-    if (!session.value.mustChangePassword) { await loadAccounts(); await loadStats() }
+    if (!session.value.mustChangePassword && (!session.value.enterpriseCode || session.value.enterpriseCode === 'default')) { await loadAccounts(); await loadStats() }
     ElMessage.success('登录成功')
   } catch (error) { ElMessage.error((error as Error).message) }
   finally { busy.value = false }
 }
+async function platformLogin() {
+  busy.value = true
+  try { await request('/platform/login', { username: platformUsername.value, password: platformPassword.value }); platformLoggedIn.value = true; platformPassword.value = '' }
+  catch (error) { ElMessage.error((error as Error).message) }
+  finally { busy.value = false }
+}
+async function createEnterprise() {
+  busy.value = true
+  try {
+    await request('/platform/enterprises', { code: createdEnterpriseCode.value, name: createdEnterpriseName.value, adminEmployeeNo: createdAdminNo.value, adminName: createdAdminName.value, adminPassword: createdAdminPassword.value })
+    createdAdminPassword.value = ''
+    ElMessage.success('企业已开通')
+  } catch (error) { ElMessage.error((error as Error).message) }
+  finally { busy.value = false }
+}
+async function platformLogout() { await request('/auth/logout', {}); platformLoggedIn.value = false; platformMode.value = false; csrfToken = '' }
 async function changePassword() {
   busy.value = true
   try {
@@ -90,7 +111,7 @@ async function changePassword() {
     password.value = ''
     currentPassword.value = ''
     newPassword.value = ''
-    await loadAccounts()
+    if (!session.value.enterpriseCode || session.value.enterpriseCode === 'default') await loadAccounts()
     ElMessage.success('密码已更新')
   } catch (error) { ElMessage.error((error as Error).message) }
   finally { busy.value = false }
@@ -114,16 +135,36 @@ async function logout() {
     </section>
     <section class="login-panel">
       <div class="form-wrap">
-        <template v-if="!session">
+        <template v-if="platformMode">
+          <h2>平台管理</h2>
+          <el-form v-if="!platformLoggedIn" label-position="top" @submit.prevent="platformLogin">
+            <el-input v-model="platformUsername" placeholder="平台账号" />
+            <el-input v-model="platformPassword" type="password" show-password placeholder="平台密码" />
+            <el-button type="primary" :loading="busy" @click="platformLogin">平台登录</el-button>
+            <el-button @click="platformMode = false">返回企业登录</el-button>
+          </el-form>
+          <el-form v-else label-position="top" @submit.prevent="createEnterprise">
+            <el-input v-model="createdEnterpriseCode" placeholder="新企业标识" />
+            <el-input v-model="createdEnterpriseName" placeholder="新企业名称" />
+            <el-input v-model="createdAdminNo" placeholder="初始管理员工号" />
+            <el-input v-model="createdAdminName" placeholder="初始管理员姓名" />
+            <el-input v-model="createdAdminPassword" type="password" show-password placeholder="初始管理员密码" />
+            <el-button type="primary" :loading="busy" @click="createEnterprise">开通企业</el-button>
+            <el-button @click="platformLogout">退出平台</el-button>
+          </el-form>
+        </template>
+        <template v-else-if="!session">
           <p class="form-eyebrow">管理后台</p>
           <h2>欢迎回来</h2>
           <p class="form-copy">使用企业工号登录</p>
           <el-form label-position="top" @submit.prevent="login">
+            <el-form-item label="企业标识"><el-input v-model="enterpriseCode" size="large" placeholder="请输入企业标识" /></el-form-item>
             <el-form-item label="企业工号"><el-input v-model="employeeNo" autocomplete="username" size="large" placeholder="请输入企业工号" /></el-form-item>
             <el-form-item label="密码"><el-input v-model="password" type="password" autocomplete="current-password" size="large" show-password placeholder="请输入密码" @keyup.enter="login" /></el-form-item>
             <el-button type="primary" size="large" class="submit" :loading="busy" @click="login">登录后台</el-button>
           </el-form>
           <p class="hint">首次启动请使用 API 启动日志中的一次性管理员密码。</p>
+          <el-button text @click="platformMode = true">平台管理员入口</el-button>
         </template>
         <template v-else-if="needsChange">
           <p class="form-eyebrow">首次登录 · 安全设置</p>
@@ -139,6 +180,8 @@ async function logout() {
           <p class="form-eyebrow">管理员账户</p>
           <h2>账号与角色</h2>
           <p class="form-copy">{{ session.name }} · {{ session.employeeNo }} · {{ session.roles.join('、') }}</p>
+          <OrganizationPanel :request="request" />
+          <template v-if="!session.enterpriseCode || session.enterpriseCode === 'default'">
           <h3>开设员工账号</h3>
           <el-form label-position="top" @submit.prevent="createAccount">
             <el-form-item label="企业工号"><el-input v-model="newEmployeeNo" /></el-form-item>
@@ -169,6 +212,7 @@ async function logout() {
           <PlanPanel />
           <DispatchPanel />
           <DeferredPanel />
+          </template>
           <el-button class="submit logout" size="large" @click="logout">退出登录</el-button>
         </template>
         <footer>© 2026 SmartInspect · 智巡云</footer>

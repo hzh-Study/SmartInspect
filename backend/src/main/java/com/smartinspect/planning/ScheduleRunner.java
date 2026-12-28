@@ -18,18 +18,23 @@ class ScheduleRunner {
     private final InspectionTaskRepository tasks;
     private final ScheduleFailureRepository failures;
     private final InspectionItemRepository items;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-    ScheduleRunner(InspectionPlanRepository plans, InspectionTaskRepository tasks, ScheduleFailureRepository failures, InspectionItemRepository items) {
-        this.plans=plans; this.tasks=tasks; this.failures=failures; this.items=items;
+    ScheduleRunner(InspectionPlanRepository plans, InspectionTaskRepository tasks, ScheduleFailureRepository failures, InspectionItemRepository items,
+            org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.plans=plans; this.tasks=tasks; this.failures=failures; this.items=items; this.jdbc=jdbc;
     }
 
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
     public void recoverMissedDates() {
         LocalDate today=LocalDate.now(BUSINESS_ZONE);
-        for(InspectionPlan plan:plans.findByActiveTrue()) {
-            LocalDate last=plan.getValidTo()!=null&&plan.getValidTo().isBefore(today)?plan.getValidTo():today;
-            for(LocalDate date=plan.getValidFrom();!date.isAfter(last);date=date.plusDays(1)) generate(plan,date);
+        for (String enterprise : enterpriseCodes()) {
+            setEnterprise(enterprise);
+            for(InspectionPlan plan:plans.findByActiveTrue()) {
+                LocalDate last=plan.getValidTo()!=null&&plan.getValidTo().isBefore(today)?plan.getValidTo():today;
+                for(LocalDate date=plan.getValidFrom();!date.isAfter(last);date=date.plusDays(1)) generate(plan,date);
+            }
         }
     }
 
@@ -37,7 +42,10 @@ class ScheduleRunner {
     @Transactional
     public void generateToday() {
         LocalDate today=LocalDate.now(BUSINESS_ZONE);
-        for(InspectionPlan plan:plans.findByActiveTrue()) generate(plan,today);
+        for (String enterprise : enterpriseCodes()) {
+            setEnterprise(enterprise);
+            for(InspectionPlan plan:plans.findByActiveTrue()) generate(plan,today);
+        }
     }
 
     private void generate(InspectionPlan plan,LocalDate date) {
@@ -59,4 +67,10 @@ class ScheduleRunner {
             tasks.save(task);
         }
     }
+
+    private void setEnterprise(String enterpriseCode) {
+        jdbc.queryForObject("select set_config('smartinspect.enterprise_code', ?, true)", String.class, enterpriseCode);
+        jdbc.queryForObject("select set_config('smartinspect.system', 'true', true)", String.class);
+    }
+    private List<String> enterpriseCodes() { return jdbc.queryForList("SELECT code FROM enterprise ORDER BY code", String.class); }
 }

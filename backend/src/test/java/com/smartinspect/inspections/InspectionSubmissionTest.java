@@ -34,7 +34,7 @@ class InspectionSubmissionTest {
   MockHttpSession admin=login("admin","Admin-Password-2026!","ADMIN");
   DeviceCategory cat=categories.save(new DeviceCategory("Pump"));FacilityLocation loc=locations.save(new FacilityLocation("B2",null));Equipment device=equipment.save(new Equipment("PUMP-RESULT-01","Pump result",cat,loc));items.save(new InspectionItem(device,"Noise","No unusual noise",1));
   String today=LocalDate.now().toString();
-  MvcResult plan=mvc.perform(post("/api/admin/plans").session(admin).with(csrf()).contentType("application/json").content("{\"name\":\"Submission test\",\"frequency\":\"DAILY\",\"weekdays\":[1],\"validFrom\":\""+today+"\",\"windowStart\":\"08:00:00\",\"windowEnd\":\"23:59:00\",\"assigneeEmployeeNo\":\"inspector\",\"equipmentIds\":["+device.getId()+"]}" )).andExpect(status().isCreated()).andReturn();
+  MvcResult plan=mvc.perform(post("/api/admin/plans").session(admin).with(csrf()).contentType("application/json").content("{\"name\":\"Submission test\",\"frequency\":\"DAILY\",\"weekdays\":[1],\"validFrom\":\""+today+"\",\"windowStart\":\"00:00:00\",\"windowEnd\":\"23:59:00\",\"assigneeEmployeeNo\":\"inspector\",\"equipmentIds\":["+device.getId()+"]}" )).andExpect(status().isCreated()).andReturn();
   Number planId=com.jayway.jsonpath.JsonPath.read(plan.getResponse().getContentAsString(),"$.id");
   mvc.perform(post("/api/admin/plans/"+planId+"/publish").session(admin).with(csrf())).andExpect(status().isOk());
   MockHttpSession inspector=login("inspector","Inspector-Password-2026!","MOBILE");
@@ -142,7 +142,7 @@ class InspectionSubmissionTest {
   MockHttpSession admin=login("admin","Admin-Password-2026!","ADMIN");
   DeviceCategory cat=categories.save(new DeviceCategory("Retry Pump"));FacilityLocation loc=locations.save(new FacilityLocation("Retry B2",null));Equipment device=equipment.save(new Equipment("PUMP-IDEMPOTENT","Retry pump",cat,loc));items.save(new InspectionItem(device,"Noise","Quiet",1));
   String today=LocalDate.now().toString();
-  MvcResult plan=mvc.perform(post("/api/admin/plans").session(admin).with(csrf()).contentType("application/json").content("{\"name\":\"Retry\",\"frequency\":\"DAILY\",\"weekdays\":[1,2,3,4,5,6,7],\"validFrom\":\""+today+"\",\"windowStart\":\"08:00:00\",\"windowEnd\":\"23:59:00\",\"assigneeEmployeeNo\":\"inspector\",\"equipmentIds\":["+device.getId()+"]}")).andExpect(status().isCreated()).andReturn();
+  MvcResult plan=mvc.perform(post("/api/admin/plans").session(admin).with(csrf()).contentType("application/json").content("{\"name\":\"Retry\",\"frequency\":\"DAILY\",\"weekdays\":[1,2,3,4,5,6,7],\"validFrom\":\""+today+"\",\"windowStart\":\"00:00:00\",\"windowEnd\":\"23:59:00\",\"assigneeEmployeeNo\":\"inspector\",\"equipmentIds\":["+device.getId()+"]}")).andExpect(status().isCreated()).andReturn();
   Number planId=com.jayway.jsonpath.JsonPath.read(plan.getResponse().getContentAsString(),"$.id");
   mvc.perform(post("/api/admin/plans/"+planId+"/publish?fromDate="+today+"&throughDate="+today).session(admin).with(csrf())).andExpect(status().isOk());
   MockHttpSession inspector=login("inspector","Inspector-Password-2026!","MOBILE");
@@ -163,7 +163,7 @@ class InspectionSubmissionTest {
   MockHttpSession admin=login("admin","Admin-Password-2026!","ADMIN");
   DeviceCategory cat=categories.save(new DeviceCategory("Conflict Pump"));FacilityLocation loc=locations.save(new FacilityLocation("Conflict B2",null));Equipment device=equipment.save(new Equipment("PUMP-CONFLICT","Conflict pump",cat,loc));items.save(new InspectionItem(device,"Noise","Quiet",1));
   String today=LocalDate.now().toString();
-  MvcResult plan=mvc.perform(post("/api/admin/plans").session(admin).with(csrf()).contentType("application/json").content("{\"name\":\"Conflict\",\"frequency\":\"DAILY\",\"weekdays\":[1,2,3,4,5,6,7],\"validFrom\":\""+today+"\",\"windowStart\":\"08:00:00\",\"windowEnd\":\"23:59:00\",\"assigneeEmployeeNo\":\"inspector\",\"equipmentIds\":["+device.getId()+"]}")).andExpect(status().isCreated()).andReturn();
+  MvcResult plan=mvc.perform(post("/api/admin/plans").session(admin).with(csrf()).contentType("application/json").content("{\"name\":\"Conflict\",\"frequency\":\"DAILY\",\"weekdays\":[1,2,3,4,5,6,7],\"validFrom\":\""+today+"\",\"windowStart\":\"00:00:00\",\"windowEnd\":\"23:59:00\",\"assigneeEmployeeNo\":\"inspector\",\"equipmentIds\":["+device.getId()+"]}")).andExpect(status().isCreated()).andReturn();
   Number planId=com.jayway.jsonpath.JsonPath.read(plan.getResponse().getContentAsString(),"$.id");
   mvc.perform(post("/api/admin/plans/"+planId+"/publish?fromDate="+today+"&throughDate="+today).session(admin).with(csrf())).andExpect(status().isOk());
   MockHttpSession inspector=login("inspector","Inspector-Password-2026!","MOBILE");
@@ -176,6 +176,6 @@ class InspectionSubmissionTest {
   mvc.perform(post("/api/tasks/"+taskId+"/submit").session(inspector).with(csrf()).contentType("application/json").content(body.replace("\"clientSubmissionId\":\"client-confilt-1\"","\"clientSubmissionId\":\"client-conflict-2\"").replace("\"offlineSync\":true","\"offlineSync\":true,\"confirmNewRepair\":true"))).andExpect(status().isCreated());
   org.junit.jupiter.api.Assertions.assertEquals(2,repairs.count());
  }
- private MockHttpSession login(String no,String password,String channel)throws Exception{MvcResult r=mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content("{\"employeeNo\":\""+no+"\",\"password\":\""+password+"\",\"channel\":\""+channel+"\"}" )).andExpect(status().isOk()).andReturn();return (MockHttpSession)r.getRequest().getSession(false);}
+ private MockHttpSession login(String no,String password,String channel)throws Exception{MvcResult r=mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content("{\"enterpriseCode\":\"default\",\"employeeNo\":\""+no+"\",\"password\":\""+password+"\",\"channel\":\""+channel+"\"}" )).andExpect(status().isOk()).andReturn();return (MockHttpSession)r.getRequest().getSession(false);}
 }
 
