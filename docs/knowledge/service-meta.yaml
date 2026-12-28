@@ -1,0 +1,50 @@
+service: SmartInspect
+display_name: 智巡云 SmartInspect
+domain: 单企业园区设备巡检与维修
+role: domain
+repo: null # TODO: repo URL
+owners: [] # TODO: owner team
+upstreams:
+  - 微信小程序
+  - Web 管理端
+downstreams: []
+owned_data:
+  - app_user
+  - app_user_role
+  - account_audit
+  - facility_location
+  - device_category
+  - equipment
+  - inspection_item
+  - inspection_plan
+  - plan_equipment
+  - inspection_task
+  - task_item_snapshot
+  - schedule_failure
+  - inspection_submission
+  - inspection_submission_item
+  - inspection_submission_photo
+  - inspection_followup
+  - repair_order
+  - repair_follower
+  - repair_update
+  - repair_event
+  - repair_work
+  - repair_work_photo
+  - staged_work_photo
+published_events: []
+consumed_events: []
+capabilities:
+  - 设备台账治理
+  - 巡检计划与任务生成
+  - 离线巡检与幂等提交
+  - 异常处置与报修衔接
+  - 报修维修闭环
+  - 账号权限与责任交接
+  - 运营统计与演示数据
+status_entities:
+  - app_user
+  - equipment
+  - inspection_plan
+  - inspection_task
+  - repair_order

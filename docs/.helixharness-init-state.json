@@ -1,0 +1,20 @@
+{
+  "projectType": "unknown",
+  "detectionLevel": "fast",
+  "confidence": 0.5,
+  "techStack": {
+    "hasBackend": false,
+    "hasFrontend": false
+  },
+  "scanPlan": [
+    "scan-tech",
+    "scan-db",
+    "scan-api",
+    "scan-service",
+    "scan-boundary",
+    "scan-service-meta"
+  ],
+  "userConfirmed": false,
+  "scanStatus": "completed",
+  "bootstrapStatus": "pending"
+}
