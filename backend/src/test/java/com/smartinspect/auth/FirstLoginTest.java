@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@org.springframework.transaction.annotation.Transactional
 class FirstLoginTest {
     @Autowired MockMvc mvc;
     @Autowired AppUserRepository users;
@@ -25,6 +26,7 @@ class FirstLoginTest {
     @BeforeEach
     void resetOnlyTheTestAdmin() {
         users.deleteAll();
+        users.flush();
         users.save(new AppUser("admin", "Demo Administrator", encoder.encode("Initial-Admin-Password!"), java.util.Set.of(Role.ADMIN)));
     }
 

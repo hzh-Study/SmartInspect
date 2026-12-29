@@ -7,7 +7,7 @@ status: applying
 
 | ID | Task | Covers | Blocked By | Status |
 |---|---|---|---|---|
-| T-01 | 衔接并验证 V1 企业隔离、授权与知识基础，补齐 V2 所需前置能力 | AC-05, AC-09, AC-12 | — | pending |
+| T-01 | 衔接并验证 V1 企业隔离、授权与知识基础，补齐 V2 所需前置能力 | AC-05, AC-09, AC-12 | — | blocked |
 | T-02 | 实现企业自助试用开通和平台停用 | AC-06 | T-01 | pending |
 | T-03 | 实现套餐、用量配额和模拟账单流程 | AC-07, AC-08 | T-02 | pending |
 | T-04 | 实现可引用出处的故障诊断与知识问答 | AC-01, AC-05 | T-01, T-03 | pending |

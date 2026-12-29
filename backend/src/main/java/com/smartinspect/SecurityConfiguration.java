@@ -61,7 +61,8 @@ public class SecurityConfiguration {
                         jdbc.queryForObject("select set_config('smartinspect.permission', ?, true)", String.class, permission == null ? "" : permission);
                         var user=users.findByEnterpriseCodeAndEmployeeNo(enterpriseCode, auth.getName());
                         if(user.isEmpty()||!user.get().isEnabled()){
-                            transactionManager.rollback(transaction);
+                            restoreContext(jdbc, previousEnterprise, previousEmployee, previousPermission, previousSystem);
+                            if (ownsTransaction) transactionManager.rollback(transaction);
                             org.springframework.security.core.context.SecurityContextHolder.clearContext(); response.sendError(401); return;
                         }
                         jdbc.queryForObject("select set_config('smartinspect.system', ?, true)", String.class,
