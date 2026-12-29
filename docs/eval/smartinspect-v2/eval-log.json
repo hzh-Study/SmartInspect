@@ -90,10 +90,88 @@
       "started_at": "2026-12-28T15:07:20.530Z",
       "status": "blocked",
       "trigger": "user_command"
+    },
+    {
+      "actor": {
+        "user_name": "SmartInspect Developer",
+        "user_name_source": "git_config_local_user_name"
+      },
+      "artifacts": [],
+      "attempt": 3,
+      "checkpoint": {
+        "base_commit": "ff086e4cac414abf7cb717a79dc6bd1f5456d8ae",
+        "code_resolution": "unavailable",
+        "head_commit": "ff086e4cac414abf7cb717a79dc6bd1f5456d8ae",
+        "working_tree_dirty": true
+      },
+      "command": "apply",
+      "end_reason": "verification_failed",
+      "ended_at": "2026-12-29T14:22:32.264Z",
+      "entry_id": "entry-34af140598ba3699",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {},
+      "session_hash": "session-unavailable",
+      "stage_kind": "coding",
+      "started_at": "2026-12-29T14:19:13.470Z",
+      "status": "blocked",
+      "trigger": "user_command"
+    },
+    {
+      "actor": {
+        "user_name": "SmartInspect Developer",
+        "user_name_source": "git_config_local_user_name"
+      },
+      "artifacts": [],
+      "attempt": 4,
+      "checkpoint": {
+        "base_commit": "ff086e4cac414abf7cb717a79dc6bd1f5456d8ae",
+        "code_resolution": "unavailable",
+        "head_commit": "ff086e4cac414abf7cb717a79dc6bd1f5456d8ae",
+        "working_tree_dirty": true
+      },
+      "command": "apply",
+      "end_reason": "verification_failed",
+      "ended_at": "2026-12-29T14:28:41.779Z",
+      "entry_id": "entry-0ba36acca515764f",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {},
+      "session_hash": "session-unavailable",
+      "stage_kind": "coding",
+      "started_at": "2026-12-29T14:26:01.330Z",
+      "status": "blocked",
+      "trigger": "user_command"
+    },
+    {
+      "actor": {
+        "user_name": "SmartInspect Developer",
+        "user_name_source": "git_config_local_user_name"
+      },
+      "artifacts": [],
+      "attempt": 5,
+      "checkpoint": {
+        "base_commit": "ff086e4cac414abf7cb717a79dc6bd1f5456d8ae",
+        "code_resolution": "unavailable",
+        "head_commit": "ff086e4cac414abf7cb717a79dc6bd1f5456d8ae",
+        "working_tree_dirty": true
+      },
+      "command": "apply",
+      "end_reason": "verification_failed",
+      "ended_at": "2026-12-29T14:37:13.107Z",
+      "entry_id": "entry-70d39f5dfd69061f",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {},
+      "session_hash": "session-unavailable",
+      "stage_kind": "coding",
+      "started_at": "2026-12-29T14:29:55.866Z",
+      "status": "blocked",
+      "trigger": "user_command"
     }
   ],
   "feature": "smartinspect-v2",
-  "last_updated": "2026-12-28T15:08:07.158Z",
+  "last_updated": "2026-12-29T14:37:13.107Z",
   "project": {
     "name": "SmartInspect-v2"
   },

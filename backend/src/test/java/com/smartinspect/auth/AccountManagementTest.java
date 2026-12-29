@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@org.springframework.transaction.annotation.Transactional
 class AccountManagementTest {
     @Autowired MockMvc mvc;
     @Autowired AppUserRepository users;
@@ -29,6 +30,7 @@ class AccountManagementTest {
     @BeforeEach
     void resetTestAccounts() {
         users.deleteAll();
+        users.flush();
         users.save(new AppUser("admin", "Demo Administrator", encoder.encode("Initial-Admin-Password!"), java.util.Set.of(Role.ADMIN)));
     }
 
@@ -78,12 +80,18 @@ class AccountManagementTest {
         String suffix=Long.toString(System.nanoTime());
         users.save(new AppUser("owner-staff-"+suffix,"设备责任人",encoder.encode("Owner-Password-2026!"),java.util.Set.of(Role.EMPLOYEE,Role.INSPECTOR)));
         users.save(new AppUser("owner-replacement-"+suffix,"接手人",encoder.encode("Owner-Password-2026!"),java.util.Set.of(Role.EMPLOYEE)));
-        var category=categories.save(new com.smartinspect.catalog.DeviceCategory("责任分类-"+suffix));
-        var location=locations.save(new com.smartinspect.catalog.FacilityLocation("责任位置-"+suffix,null));
-        var owned=equipment.save(new com.smartinspect.catalog.Equipment("OWNER-"+suffix,"责任设备",category,location));
-        owned.setOwnerEmployeeNo("owner-staff-"+suffix);
-        equipment.save(owned);
         MockHttpSession admin=login("admin","Initial-Admin-Password!","ADMIN");
+        var category=mvc.perform(post("/api/admin/categories").session(admin).with(csrf()).contentType("application/json")
+                .content("{\"name\":\"责任分类-"+suffix+"\"}"))
+            .andExpect(status().isCreated()).andReturn();
+        var location=mvc.perform(post("/api/admin/locations").session(admin).with(csrf()).contentType("application/json")
+                .content("{\"name\":\"责任位置-"+suffix+"\"}"))
+            .andExpect(status().isCreated()).andReturn();
+        Number categoryId=com.jayway.jsonpath.JsonPath.read(category.getResponse().getContentAsString(), "$.id");
+        Number locationId=com.jayway.jsonpath.JsonPath.read(location.getResponse().getContentAsString(), "$.id");
+        mvc.perform(post("/api/admin/equipment").session(admin).with(csrf()).contentType("application/json")
+                .content("{\"code\":\"OWNER-"+suffix+"\",\"name\":\"责任设备\",\"categoryId\":"+categoryId+",\"locationId\":"+locationId+",\"ownerEmployeeNo\":\"owner-staff-"+suffix+"\"}"))
+            .andExpect(status().isCreated());
 
         mvc.perform(post("/api/admin/accounts/owner-staff-"+suffix+"/disable").session(admin).with(csrf())
                 .contentType("application/json").content("{\"reason\":\"离职\"}"))
@@ -104,8 +112,9 @@ class AccountManagementTest {
                 .contentType("application/json").content("{\"reason\":\"离职\"}"))
             .andExpect(status().isOk());
 
-        org.assertj.core.api.Assertions.assertThat(equipment.findById(owned.getId()).orElseThrow().getOwnerEmployeeNo())
-            .isEqualTo("owner-replacement-"+suffix);
+        mvc.perform(get("/api/admin/equipment/search").param("q", "OWNER-"+suffix).session(admin))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].ownerEmployeeNo").value("owner-replacement-"+suffix));
         org.assertj.core.api.Assertions.assertThat(audit.findAll())
             .filteredOn(a->a.getEmployeeNo().equals("owner-staff-"+suffix))
             .extracting(AccountAudit::getAction)

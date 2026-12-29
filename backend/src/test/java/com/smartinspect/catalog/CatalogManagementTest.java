@@ -21,10 +21,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@org.springframework.transaction.annotation.Transactional
 class CatalogManagementTest {
     @Autowired MockMvc mvc;
     @Autowired AppUserRepository users;
     @Autowired PasswordEncoder encoder;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired InspectionItemRepository inspectionItems;
     @Autowired EquipmentRepository equipment;
     @Autowired DeviceCategoryRepository categories;
@@ -35,6 +37,7 @@ class CatalogManagementTest {
     @Autowired com.smartinspect.inspections.InspectionSubmissionRepository submissions;
     @Autowired com.smartinspect.repairs.RepairOrderRepository repairs;
     @BeforeEach void resetUsers() {
+        jdbc.queryForObject("select set_config('smartinspect.system', 'true', true)", String.class);
         repairs.deleteAll();
         submissions.deleteAll();
         failures.deleteAll();
@@ -45,6 +48,7 @@ class CatalogManagementTest {
         categories.deleteAll();
         locations.deleteAll();
         users.deleteAll();
+        users.flush();
         users.save(new AppUser("admin", "Demo Admin", encoder.encode("Initial-Admin-Password!"), Set.of(Role.ADMIN)));
         users.save(new AppUser("inspector", "巡检员", encoder.encode("Inspector-Password-2026!"), Set.of(Role.EMPLOYEE, Role.INSPECTOR)));
     }

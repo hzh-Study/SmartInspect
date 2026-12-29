@@ -145,9 +145,8 @@ class OrganizationManagementTest {
             .andExpect(content().string(org.hamcrest.Matchers.containsString("甲区域")));
         mvc.perform(get("/api/admin/locations").session(b)).andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("甲区域"))));
-        users.saveAndFlush(new AppUser("default", "location-check-admin", "默认管理员", passwordEncoder.encode("Location-Check-Password!"), java.util.Set.of(Role.ADMIN)));
         var defaultLogin = mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json")
-                .content("{\"enterpriseCode\":\"default\",\"employeeNo\":\"location-check-admin\",\"password\":\"Location-Check-Password!\",\"channel\":\"ADMIN\"}"))
+                .content("{\"enterpriseCode\":\"default\",\"employeeNo\":\"admin\",\"password\":\"Initial-Admin-Password!\",\"channel\":\"ADMIN\"}"))
                 .andExpect(status().isOk()).andReturn();
         mvc.perform(get("/api/admin/locations").session((MockHttpSession) defaultLogin.getRequest().getSession(false)))
             .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("甲区域"))));
