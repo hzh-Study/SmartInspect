@@ -1,0 +1,3 @@
+ALTER TABLE inspection_task ADD COLUMN was_missed BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE inspection_task ADD COLUMN late_submission BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE inspection_task ADD COLUMN late_reason VARCHAR(500);

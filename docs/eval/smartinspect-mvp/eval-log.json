@@ -1,0 +1,266 @@
+{
+  "created_at": "2026-12-26T21:05:46.748Z",
+  "entries": [
+    {
+      "actor": {
+        "user_name": null,
+        "user_name_source": "unavailable"
+      },
+      "artifacts": [
+        "docs/specs/active/smartinspect-mvp/spec.md",
+        "docs/specs/active/smartinspect-mvp/tasks.md"
+      ],
+      "attempt": 1,
+      "checkpoint": {
+        "base_commit": null,
+        "code_resolution": "unavailable",
+        "head_commit": null,
+        "working_tree_dirty": true
+      },
+      "command": "propose",
+      "end_reason": "workflow_completed",
+      "ended_at": "2026-12-26T21:11:15.004Z",
+      "entry_id": "entry-57fd4ccf45080b60",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {},
+      "session_hash": "session-cd623457ac016cc8d44fc0b8b01219a6",
+      "stage_kind": "requirement",
+      "started_at": "2026-12-26T21:05:46.748Z",
+      "status": "completed",
+      "trigger": "user_command"
+    },
+    {
+      "actor": {
+        "user_name": null,
+        "user_name_source": "unavailable"
+      },
+      "artifacts": [],
+      "attempt": 1,
+      "checkpoint": {
+        "base_commit": null,
+        "code_resolution": "unavailable",
+        "head_commit": null,
+        "working_tree_dirty": true
+      },
+      "command": "apply",
+      "end_reason": "verification_failed",
+      "ended_at": "2026-12-26T21:20:35.004Z",
+      "entry_id": "entry-3f7caa48f77637af",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {},
+      "session_hash": "session-cd623457ac016cc8d44fc0b8b01219a6",
+      "stage_kind": "coding",
+      "started_at": "2026-12-26T21:19:17.372Z",
+      "status": "blocked",
+      "trigger": "user_command"
+    },
+    {
+      "actor": {
+        "user_name": null,
+        "user_name_source": "unavailable"
+      },
+      "artifacts": [
+        "docs/specs/active/smartinspect-mvp/spec.md",
+        "docs/specs/active/smartinspect-mvp/tasks.md"
+      ],
+      "attempt": 2,
+      "checkpoint": {
+        "base_commit": null,
+        "code_resolution": "unavailable",
+        "head_commit": null,
+        "working_tree_dirty": true
+      },
+      "command": "propose",
+      "end_reason": "workflow_completed",
+      "ended_at": "2026-12-27T03:28:19.800Z",
+      "entry_id": "entry-f2b7644461f9ce0d",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {},
+      "session_hash": "session-cd623457ac016cc8d44fc0b8b01219a6",
+      "stage_kind": "requirement",
+      "started_at": "2026-12-27T03:26:33.879Z",
+      "status": "completed",
+      "trigger": "bug-fix"
+    },
+    {
+      "actor": {
+        "user_name": null,
+        "user_name_source": "unavailable"
+      },
+      "artifacts": [],
+      "attempt": 2,
+      "checkpoint": {
+        "base_commit": null,
+        "code_resolution": "unavailable",
+        "head_commit": null,
+        "working_tree_dirty": true
+      },
+      "command": "apply",
+      "end_reason": "local_java_runtime_unavailable",
+      "ended_at": "2026-12-27T03:43:38.097Z",
+      "entry_id": "entry-b4d802aa5f5d2498",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {},
+      "session_hash": "session-cd623457ac016cc8d44fc0b8b01219a6",
+      "stage_kind": "coding",
+      "started_at": "2026-12-27T03:36:27.467Z",
+      "status": "blocked",
+      "trigger": "bug-fix"
+    },
+    {
+      "actor": {
+        "user_name": null,
+        "user_name_source": "unavailable"
+      },
+      "artifacts": [],
+      "attempt": 3,
+      "checkpoint": {
+        "base_commit": null,
+        "working_tree_dirty": true
+      },
+      "command": "apply",
+      "end_reason": null,
+      "ended_at": "2026-12-27T04:29:18.303Z",
+      "entry_id": "entry-47f147eb54be8997",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {},
+      "session_hash": "session-cd623457ac016cc8d44fc0b8b01219a6",
+      "stage_kind": "coding",
+      "started_at": "2026-12-27T04:29:18.303Z",
+      "status": "in_progress",
+      "trigger": "user_command"
+    },
+    {
+      "actor": {
+        "user_name": null,
+        "user_name_source": "unavailable"
+      },
+      "artifacts": [],
+      "attempt": 4,
+      "checkpoint": {
+        "base_commit": null,
+        "code_resolution": "unavailable",
+        "head_commit": null,
+        "working_tree_dirty": true
+      },
+      "command": "apply",
+      "end_reason": "verification_failed",
+      "ended_at": "2026-12-27T08:05:09.379Z",
+      "entry_id": "entry-5ce65b2dfacd03f7",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {},
+      "session_hash": "session-unavailable",
+      "stage_kind": "coding",
+      "started_at": "2026-12-27T08:01:45.719Z",
+      "status": "blocked",
+      "trigger": "user_command"
+    },
+    {
+      "actor": {
+        "user_name": null,
+        "user_name_source": "unavailable"
+      },
+      "artifacts": [],
+      "attempt": 5,
+      "checkpoint": {
+        "base_commit": null,
+        "code_resolution": "unavailable",
+        "head_commit": null,
+        "working_tree_dirty": true
+      },
+      "command": "apply",
+      "end_reason": "stage_restarted",
+      "ended_at": "2026-12-27T08:49:44.750Z",
+      "entry_id": "entry-6c68ea2d1a06ef6a",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {},
+      "session_hash": "session-unavailable",
+      "stage_kind": "coding",
+      "started_at": "2026-12-27T08:14:34.955Z",
+      "status": "partial",
+      "trigger": "user_command"
+    },
+    {
+      "actor": {
+        "user_name": null,
+        "user_name_source": "unavailable"
+      },
+      "artifacts": [
+        "docs/specs/active/smartinspect-mvp/verify-report.md"
+      ],
+      "attempt": 6,
+      "checkpoint": {
+        "base_commit": null,
+        "code_resolution": "unavailable",
+        "head_commit": "39adb2c48eae27d5c08bbda59d8f6ce76b7f0d94",
+        "working_tree_dirty": true
+      },
+      "command": "apply",
+      "end_reason": "workflow_completed",
+      "ended_at": "2026-12-27T13:44:29.126Z",
+      "entry_id": "entry-8741260de8b689b4",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {
+        "must_fix_rounds": 4,
+        "spec_verdict": "APPROVE",
+        "standards_verdict": "APPROVE",
+        "verification": "passed"
+      },
+      "session_hash": "session-unavailable",
+      "stage_kind": "coding",
+      "started_at": "2026-12-27T08:49:45.037Z",
+      "status": "completed",
+      "trigger": "user_command"
+    },
+    {
+      "actor": {
+        "user_name": null,
+        "user_name_source": "unavailable"
+      },
+      "artifacts": [
+        "docs/specs/completed/smartinspect-mvp/spec.md",
+        "docs/specs/completed/smartinspect-mvp/tasks.md",
+        "docs/specs/completed/smartinspect-mvp/verify-report.md"
+      ],
+      "attempt": 1,
+      "checkpoint": {
+        "base_commit": "39adb2c48eae27d5c08bbda59d8f6ce76b7f0d94",
+        "code_resolution": "unavailable",
+        "head_commit": "39adb2c48eae27d5c08bbda59d8f6ce76b7f0d94",
+        "working_tree_dirty": true
+      },
+      "command": "archive",
+      "end_reason": "workflow_completed",
+      "ended_at": "2026-12-27T14:11:46.054Z",
+      "entry_id": "entry-e4d0e45a4506f469",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {},
+      "session_hash": "session-unavailable",
+      "stage_kind": "archive",
+      "started_at": "2026-12-27T13:54:08.858Z",
+      "status": "completed",
+      "trigger": "user_command"
+    }
+  ],
+  "feature": "smartinspect-mvp",
+  "last_updated": "2026-12-27T14:11:46.054Z",
+  "project": {
+    "name": "SmartInspect"
+  },
+  "requirement": {
+    "id": "req_9f67a24d932f335c119e8cac",
+    "name": "smartinspect-mvp"
+  },
+  "schema": "helixharness-eval-ledger/1.0",
+  "schema_version": "1.0",
+  "status": "archived"
+}

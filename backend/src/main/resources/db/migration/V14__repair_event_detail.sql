@@ -1,0 +1,1 @@
+ALTER TABLE repair_event ALTER COLUMN detail TYPE VARCHAR(6500);

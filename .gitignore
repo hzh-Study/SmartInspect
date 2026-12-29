@@ -1,6 +1,8 @@
 !docs/eval/
 !docs/eval/**
 /.helixharness/
+/.worktrees/
 **/node_modules/
 **/dist/
 **/target/
+**/*.tsbuildinfo

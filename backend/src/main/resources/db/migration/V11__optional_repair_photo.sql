@@ -1,0 +1,1 @@
+ALTER TABLE repair_order ALTER COLUMN photo_key DROP NOT NULL;
