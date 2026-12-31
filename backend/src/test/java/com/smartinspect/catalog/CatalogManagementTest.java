@@ -188,6 +188,87 @@ class CatalogManagementTest {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/categories/"+emptyId).session(admin).with(csrf())).andExpect(status().isOk());
     }
 
+    @Test void disabledEquipmentCanBeScrappedButNotReenabled() throws Exception {
+        DeviceCategory category=categories.save(new DeviceCategory("Scrap category"));
+        FacilityLocation location=locations.save(new FacilityLocation("Scrap location",null));
+        Equipment device=equipment.save(new Equipment("SCRAP-001","Old pump",category,location));
+        MockHttpSession admin=login("admin","Initial-Admin-Password!","ADMIN");
+        mvc.perform(post("/api/admin/equipment/"+device.getId()+"/scrap").session(admin).with(csrf()).contentType("application/json").content("{\"reason\":\"超过使用年限\"}"))
+            .andExpect(status().isConflict());
+        mvc.perform(post("/api/admin/equipment/"+device.getId()+"/disable").session(admin).with(csrf()).contentType("application/json").content("{\"reason\":\"停止使用\"}"))
+            .andExpect(status().isOk());
+        mvc.perform(post("/api/admin/equipment/"+device.getId()+"/scrap").session(admin).with(csrf()).contentType("application/json").content("{\"reason\":\"超过使用年限\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SCRAPPED"));
+        mvc.perform(post("/api/admin/equipment/"+device.getId()+"/enable").session(admin).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(get("/api/admin/equipment/"+device.getId()+"/status-history").session(admin)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$[0].newStatus").value("SCRAPPED"))
+            .andExpect(jsonPath("$[1].previousStatus").value("NORMAL")).andExpect(jsonPath("$[1].newStatus").value("DISABLED"))
+            .andExpect(jsonPath("$[0].reason").value("超过使用年限"));
+    }
+    @Test void enablingDeviceRestoresItsAggregatedRepairStatusInHistory() throws Exception {
+        DeviceCategory category=categories.save(new DeviceCategory("Enable category"));FacilityLocation location=locations.save(new FacilityLocation("Enable location",null));
+        Equipment device=equipment.save(new Equipment("ENABLE-001","Pump",category,location));
+        MockHttpSession admin=login("admin","Initial-Admin-Password!","ADMIN");
+        mvc.perform(post("/api/admin/equipment/"+device.getId()+"/disable").session(admin).with(csrf()).contentType("application/json").content("{\"reason\":\"维护停机\"}"))
+            .andExpect(status().isOk());
+        mvc.perform(post("/api/admin/equipment/"+device.getId()+"/enable").session(admin).with(csrf()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.repairStatus").value("NORMAL"));
+        mvc.perform(get("/api/admin/equipment/"+device.getId()+"/status-history").session(admin)).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].previousStatus").value("DISABLED")).andExpect(jsonPath("$[0].newStatus").value("NORMAL"));
+    }
+    @Test void administratorCanSaveAndViewEquipmentWarranty() throws Exception {
+        DeviceCategory category=categories.save(new DeviceCategory("Warranty category"));FacilityLocation location=locations.save(new FacilityLocation("Warranty location",null));
+        Equipment device=equipment.save(new Equipment("WARRANTY-001","Pump",category,location));
+        MockHttpSession admin=login("admin","Initial-Admin-Password!","ADMIN");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/admin/equipment/"+device.getId()+"/warranty").session(admin).with(csrf()).contentType("application/json").content("{\"provider\":\"示例厂商\",\"expiresOn\":\"2030-06-01\",\"notes\":\"整机保修\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.provider").value("示例厂商"));
+        mvc.perform(get("/api/admin/equipment/"+device.getId()+"/warranty").session(admin)).andExpect(status().isOk()).andExpect(jsonPath("$.expiresOn").value("2030-06-01"));
+    }
+    @Test void knowledgeBaseSupportsTypeCategoryAndKeywordSearchWhileWriteIsAdminOnly() throws Exception {
+        DeviceCategory category=categories.save(new DeviceCategory("Knowledge pump"));
+        MockHttpSession admin=login("admin","Initial-Admin-Password!","ADMIN");
+        MockHttpSession inspector=login("inspector","Inspector-Password-2026!","MOBILE");
+        mvc.perform(post("/api/admin/knowledge").session(admin).with(csrf()).contentType("application/json")
+            .content("{\"type\":\"FAULT_CASE\",\"categoryId\":"+category.getId()+",\"title\":\"泵体异响处理\",\"keywords\":\"轴承 振动\",\"content\":\"先停机检查联轴器和轴承\",\"active\":true}"))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.type").value("FAULT_CASE"));
+        mvc.perform(get("/api/admin/knowledge").session(inspector).param("q","轴承").param("type","FAULT_CASE").param("categoryId",category.getId().toString()))
+            .andDo(org.springframework.test.web.servlet.result.MockMvcResultHandlers.print())
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].title").value("泵体异响处理"));
+        mvc.perform(post("/api/admin/knowledge").session(inspector).with(csrf()).contentType("application/json")
+            .content("{\"type\":\"FAQ\",\"title\":\"不允许创建\",\"content\":\"内容\",\"active\":true}"))
+            .andExpect(status().isForbidden());
+    }
+    @Test void aiKnowledgeAnswerReturnsAuthoritativeCitationsWhenModelIsUnavailable() throws Exception {
+        MockHttpSession admin=login("admin","Initial-Admin-Password!","ADMIN");
+        mvc.perform(post("/api/admin/knowledge").session(admin).with(csrf()).contentType("application/json")
+            .content("{\"type\":\"FAQ\",\"title\":\"水泵振动检查\",\"keywords\":\"水泵 振动\",\"content\":\"检查底座固定、联轴器和轴承；发现异常应停机并通知维修人员。\",\"active\":true}"))
+            .andExpect(status().isCreated());
+        mvc.perform(post("/api/ai/knowledge/ask").session(admin).with(csrf()).contentType("application/json").content("{\"question\":\"水泵振动怎么检查\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.generated").value(false)).andExpect(jsonPath("$.citations.length()").value(1))
+            .andExpect(jsonPath("$.citations[0].title").value("水泵振动检查")).andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.containsString("未配置")));
+    }
+    @Test void successfulMutationsAreSearchableAndExportableInUnifiedAuditLog() throws Exception {
+        MockHttpSession admin=login("admin","Initial-Admin-Password!","ADMIN");
+        mvc.perform(post("/api/admin/categories").session(admin).with(csrf()).contentType("application/json").content("{\"name\":\"Audit category\"}"))
+            .andExpect(status().isCreated());
+        mvc.perform(get("/api/admin/audit-logs").session(admin).param("employeeNo","admin").param("path","/api/admin/categories"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].method").value("POST"))
+            .andExpect(jsonPath("$[0].responseStatus").value(201)).andExpect(jsonPath("$[0].employeeNo").value("admin"));
+        mvc.perform(get("/api/admin/audit-logs/export").session(admin).param("path","/api/admin/categories"))
+            .andExpect(status().isOk()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(org.hamcrest.Matchers.containsString("/api/admin/categories")));
+    }
+    @Test void repairStatusCreatesPrivateInAppNoticeAndUserCanRecordSubscriptionConsent() throws Exception {
+        DeviceCategory category=categories.save(new DeviceCategory("Notice category"));FacilityLocation location=locations.save(new FacilityLocation("Notice location",null));Equipment device=new Equipment("NOTICE-001","Pump",category,location);device.setOwnerEmployeeNo("inspector");equipment.save(device);
+        MockHttpSession inspector=login("admin","Initial-Admin-Password!","ADMIN");
+        MvcResult created=mvc.perform(post("/api/repairs").session(inspector).with(csrf()).contentType("application/json").content("{\"deviceCode\":\"NOTICE-001\",\"description\":\"Seal leak\"}"))
+            .andExpect(status().isCreated()).andReturn();
+        Number notificationId=com.jayway.jsonpath.JsonPath.read(mvc.perform(get("/api/notifications").session(inspector)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].eventType").value("REPAIR_UPDATED")).andReturn().getResponse().getContentAsString(),"$[0].id");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/notifications/preferences").session(inspector).with(csrf()).contentType("application/json").content("{\"eventType\":\"REPAIR_ASSIGNED\",\"consented\":true}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.consented").value(true));
+        mvc.perform(post("/api/notifications/"+notificationId+"/read").session(inspector).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(get("/api/notifications").session(inspector)).andExpect(status().isOk()).andExpect(jsonPath("$[0].readAt").isNotEmpty());
+    }
     private MockHttpSession login(String employeeNo, String password, String channel) throws Exception {
         MvcResult result = mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json")
                 .content("{\"enterpriseCode\":\"default\",\"employeeNo\":\"" + employeeNo + "\",\"password\":\"" + password + "\",\"channel\":\"" + channel + "\"}"))

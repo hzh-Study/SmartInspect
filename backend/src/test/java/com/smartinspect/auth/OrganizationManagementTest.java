@@ -12,13 +12,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {"smartinspect.platform.username=platform", "smartinspect.platform.password=Test-Platform-Password-2026!"})
+@SpringBootTest(properties = {"smartinspect.platform.username=platform", "smartinspect.platform.password=Test-Platform-Password-2026!", "smartinspect.registration.verification-code=Trial-Code-2026!"})
 @AutoConfigureMockMvc
 @Transactional
 class OrganizationManagementTest {
     @Autowired MockMvc mvc;
     @Autowired AppUserRepository users;
     @Autowired org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private MockHttpSession admin(String enterprise) throws Exception {
         var platform = mvc.perform(post("/api/platform/login").with(csrf()).contentType("application/json")
@@ -184,6 +185,63 @@ class OrganizationManagementTest {
     }
 
     @Test
+    void knowledgeAndAuditDataStayWithinAuthenticatedEnterprise() throws Exception {
+        var a=admin("knowledge-tenant-a");var b=admin("knowledge-tenant-b");
+        mvc.perform(post("/api/admin/knowledge").session(a).with(csrf()).contentType("application/json")
+                .content("{\"type\":\"FAQ\",\"title\":\"甲企业检修问答\",\"keywords\":\"甲企业\",\"content\":\"甲企业内部内容\",\"active\":true}"))
+            .andExpect(status().isCreated());
+        mvc.perform(post("/api/admin/knowledge").session(b).with(csrf()).contentType("application/json")
+                .content("{\"type\":\"FAQ\",\"title\":\"乙企业检修问答\",\"keywords\":\"乙企业\",\"content\":\"乙企业内部内容\",\"active\":true}"))
+            .andExpect(status().isCreated());
+        mvc.perform(get("/api/admin/knowledge").session(a)).andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("甲企业检修问答")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("乙企业检修问答"))));
+        mvc.perform(get("/api/admin/knowledge").session(b)).andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("乙企业检修问答")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("甲企业检修问答"))));
+        mvc.perform(get("/api/admin/audit-logs").session(a)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].employeeNo").value("admin"));
+    }
+
+    @Test
+    void verifiedTrialRegistrationIsIdempotentlyRejectedAndPlatformDisableEndsSessions() throws Exception {
+        mvc.perform(post("/api/public/trial").with(csrf()).contentType("application/json")
+                .content("{\"enterpriseCode\":\"trial-lab\",\"enterpriseName\":\"Trial Lab\",\"contactEmail\":\"admin@example.com\",\"adminEmployeeNo\":\"trial-admin\",\"adminName\":\"Trial Admin\",\"adminPassword\":\"Trial-Admin-Password-2026!\",\"verificationCode\":\"wrong\"}"))
+            .andExpect(status().isUnauthorized());
+        String registration="{\"enterpriseCode\":\"trial-lab\",\"enterpriseName\":\"Trial Lab\",\"contactEmail\":\"admin@example.com\",\"adminEmployeeNo\":\"trial-admin\",\"adminName\":\"Trial Admin\",\"adminPassword\":\"Trial-Admin-Password-2026!\",\"verificationCode\":\"Trial-Code-2026!\"}";
+        mvc.perform(post("/api/public/trial").with(csrf()).contentType("application/json").content(registration))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.trialDays").value(14)).andExpect(jsonPath("$.deviceLimit").value(25));
+        mvc.perform(post("/api/public/trial").with(csrf()).contentType("application/json").content(registration)).andExpect(status().isConflict());
+        var loginResult=mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json")
+                .content("{\"enterpriseCode\":\"trial-lab\",\"employeeNo\":\"trial-admin\",\"password\":\"Trial-Admin-Password-2026!\",\"channel\":\"ADMIN\"}"))
+            .andExpect(status().isOk()).andReturn();MockHttpSession tenantSession=(MockHttpSession)loginResult.getRequest().getSession(false);
+        var platform=mvc.perform(post("/api/platform/login").with(csrf()).contentType("application/json").content("{\"username\":\"platform\",\"password\":\"Test-Platform-Password-2026!\"}"))
+            .andExpect(status().isOk()).andReturn();
+        mvc.perform(post("/api/platform/enterprises/trial-lab/disable").session((MockHttpSession)platform.getRequest().getSession(false)).with(csrf()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false));
+        mvc.perform(get("/api/admin/categories").session(tenantSession)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void planQuotaStopsNewAccountsAndBillingSettlementIsOnlySimulated() throws Exception {
+        var session=admin("billing-co");
+        mvc.perform(get("/api/admin/billing/plans").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
+        mvc.perform(get("/api/admin/billing/usage").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.plan").value("TRIAL")).andExpect(jsonPath("$.users").value(1));
+        mvc.perform(post("/api/admin/billing/plan").session(session).with(csrf()).contentType("application/json").content("{\"planCode\":\"BASIC\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.deviceLimit").value(100)).andExpect(jsonPath("$.aiLimit").value(1000));
+        mvc.perform(post("/api/admin/billing/invoices/current").session(session).with(csrf()).contentType("application/json").content("{}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DUE"));
+        var first=mvc.perform(post("/api/admin/billing/invoices/current").session(session).with(csrf()).contentType("application/json").content("{}"))
+            .andExpect(status().isOk()).andReturn();Number invoiceId=com.jayway.jsonpath.JsonPath.read(first.getResponse().getContentAsString(),"$.id");
+        jdbc.queryForObject("select set_config('smartinspect.enterprise_code','billing-co',true)",String.class);jdbc.queryForObject("select set_config('smartinspect.system','true',true)",String.class);jdbc.update("update enterprise set trial_user_limit=1 where code='billing-co'");
+        mvc.perform(post("/api/admin/accounts").session(session).with(csrf()).contentType("application/json").content("{\"employeeNo\":\"blocked-worker\",\"name\":\"Quota Worker\",\"roles\":[\"EMPLOYEE\"]}"))
+            .andExpect(status().isConflict());
+        mvc.perform(post("/api/admin/billing/invoices/"+invoiceId+"/simulate-settle").session(session).with(csrf()).contentType("application/json").content("{}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SIMULATED_PAID"));
+        mvc.perform(get("/api/admin/billing/invoices").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
     void businessReadsRequireOneRoleWithPermissionAndBothMatchingScopes() throws Exception {
         var admin = admin("scoped-enterprise");
         var departments = mvc.perform(get("/api/org/departments").session(admin)).andExpect(status().isOk()).andReturn();
@@ -245,6 +303,12 @@ class OrganizationManagementTest {
         Number planId = com.jayway.jsonpath.JsonPath.read(plan.getResponse().getContentAsString(), "$.id");
         mvc.perform(post("/api/admin/plans/" + planId + "/publish?fromDate=" + today + "&throughDate=" + today).session(admin).with(csrf()))
             .andExpect(status().isOk());
+        var generatedTasks = mvc.perform(get("/api/admin/tasks").session(admin).param("date", today)).andExpect(status().isOk()).andReturn();
+        java.util.List<java.util.Map<String,Object>> generated = com.jayway.jsonpath.JsonPath.read(generatedTasks.getResponse().getContentAsString(), "$[*]");
+        Number inTask = (Number) generated.stream().filter(task -> "SCOPED-IN".equals(task.get("equipmentCode"))).findFirst().orElseThrow().get("id");
+        mvc.perform(post("/api/admin/tasks/" + inTask + "/transfer").session(admin).with(csrf()).contentType("application/json")
+                .content("{\"employeeNo\":\"scoped-out\",\"reason\":\"测试范围限制\"}"))
+            .andExpect(status().isForbidden());
         var workerLogin = mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json")
                 .content("{\"enterpriseCode\":\"scoped-enterprise\",\"employeeNo\":\"scoped-in\",\"password\":\"" + firstPassword + "\"}"))
             .andExpect(status().isOk()).andReturn();

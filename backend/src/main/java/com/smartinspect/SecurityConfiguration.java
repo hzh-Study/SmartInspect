@@ -21,13 +21,24 @@ import org.springframework.transaction.support.DefaultTransactionDefinition;
 public class SecurityConfiguration {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AppUserRepository users, JdbcTemplate jdbc,
-            PlatformTransactionManager transactionManager) throws Exception {
+            PlatformTransactionManager transactionManager, RequestTransactionBoundary requestTransactions) throws Exception {
         return http
             .csrf(org.springframework.security.config.Customizer.withDefaults())
             .securityContext(context -> context.securityContextRepository(new HttpSessionSecurityContextRepository()))
             .addFilterBefore(new org.springframework.web.filter.OncePerRequestFilter(){
                 @Override protected void doFilterInternal(jakarta.servlet.http.HttpServletRequest request,jakarta.servlet.http.HttpServletResponse response,jakarta.servlet.FilterChain chain) throws java.io.IOException,jakarta.servlet.ServletException {
                     var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+                    boolean apiCredential=false;java.util.Set<String> apiScopes=java.util.Set.of();
+                    if ((auth==null||!auth.isAuthenticated()||auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) && request.getRequestURI().startsWith("/api/open/")) {
+                        String header=request.getHeader("Authorization");if(header==null||!header.startsWith("Bearer ")){response.sendError(401);return;}
+                        String secret=header.substring(7).trim();if(secret.length()>200){response.sendError(401);return;}
+                        String digest;try{digest=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(secret.getBytes(java.nio.charset.StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+                        var template=new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+                        ApiCredentialIdentity identity=template.execute(status->{jdbc.queryForObject("select set_config('smartinspect.system','true',true)",String.class);var found=jdbc.query("SELECT enterprise_code,created_by,scopes,id FROM enterprise_api_credential WHERE secret_sha256=? AND revoked_at IS NULL",r->r.next()?new ApiCredentialIdentity(r.getString(1),r.getString(2),java.util.List.of((String[])r.getArray(3).getArray()),r.getLong(4)):null,digest);if(found!=null){jdbc.queryForObject("select set_config('smartinspect.enterprise_code',?,true)",String.class,found.enterprise());jdbc.update("UPDATE enterprise_api_credential SET last_used_at=CURRENT_TIMESTAMP WHERE id=?",found.id());}return found;});
+                        if(identity==null){response.sendError(401);return;}
+                        var token=org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(identity.employee(),null,java.util.List.of());token.setDetails(identity.enterprise());
+                        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(token);auth=token;apiCredential=true;apiScopes=java.util.Set.copyOf(identity.scopes());
+                    }
                     if (auth == null || !auth.isAuthenticated() || auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) {
                         chain.doFilter(request,response); return;
                     }
@@ -60,7 +71,8 @@ public class SecurityConfiguration {
                         }
                         jdbc.queryForObject("select set_config('smartinspect.permission', ?, true)", String.class, permission == null ? "" : permission);
                         var user=users.findByEnterpriseCodeAndEmployeeNo(enterpriseCode, auth.getName());
-                        if(user.isEmpty()||!user.get().isEnabled()){
+                    Boolean enterpriseEnabled=jdbc.queryForObject("SELECT enabled AND (trial_plan<>'TRIAL' OR trial_ends_at IS NULL OR trial_ends_at>CURRENT_TIMESTAMP) FROM enterprise WHERE code=?",Boolean.class,enterpriseCode);
+                    if(user.isEmpty()||!user.get().isEnabled()||!Boolean.TRUE.equals(enterpriseEnabled)){
                             restoreContext(jdbc, previousEnterprise, previousEmployee, previousPermission, previousSystem);
                             if (ownsTransaction) transactionManager.rollback(transaction);
                             org.springframework.security.core.context.SecurityContextHolder.clearContext(); response.sendError(401); return;
@@ -71,25 +83,37 @@ public class SecurityConfiguration {
                         var refreshed = org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(auth.getName(),null,roles);
                         refreshed.setDetails(enterpriseCode);
                         org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(refreshed);
-                        if (permission != null && !hasBusinessPermission(jdbc, enterpriseCode, auth.getName(), user.get().getRoles(), permission)) {
+                        if (permission != null && !(apiCredential ? apiScopes.contains(permission) : hasBusinessPermission(jdbc, enterpriseCode, auth.getName(), user.get().getRoles(), permission))) {
                             restoreContext(jdbc, previousEnterprise, previousEmployee, previousPermission, previousSystem);
                             if (ownsTransaction) transactionManager.rollback(transaction);
                             response.sendError(403); return;
                         }
+                        requestTransactions.bind(transaction, ownsTransaction, enterpriseCode, auth.getName(),
+                                permission == null ? "" : permission,
+                                user.get().getRoles().contains(com.smartinspect.auth.Role.ADMIN) ? "true" : "false");
                         chain.doFilter(request,response);
-                        restoreContext(jdbc, previousEnterprise, previousEmployee, previousPermission, previousSystem);
-                        if (ownsTransaction) transactionManager.commit(transaction);
+                        if (response.getStatus()<400 && !"GET".equals(request.getMethod()) && !"HEAD".equals(request.getMethod())
+                                && (isBusinessRoute(request.getRequestURI()) || request.getRequestURI().startsWith("/api/notifications"))) {
+                            jdbc.update("INSERT INTO operation_audit(employee_no,http_method,request_path,response_status) VALUES (?,?,?,?)",
+                                    auth.getName(),request.getMethod(),request.getRequestURI().substring(0,Math.min(512,request.getRequestURI().length())),response.getStatus());
+                        }
+                        if (ownsTransaction) requestTransactions.finish(true);
+                        else restoreContext(jdbc, previousEnterprise, previousEmployee, previousPermission, previousSystem);
                     } catch (org.springframework.transaction.UnexpectedRollbackException failure) {
-                        if (ownsTransaction && !transaction.isCompleted()) transactionManager.rollback(transaction);
+                        if (ownsTransaction) requestTransactions.finish(false);
+                        if (ownsTransaction && transaction != null && !transaction.isCompleted()) transactionManager.rollback(transaction);
                         if (response.getStatus() < 400) throw failure;
                     } catch (java.io.IOException | jakarta.servlet.ServletException | RuntimeException failure) {
+                        if (ownsTransaction) requestTransactions.finish(false);
                         if (ownsTransaction && transaction != null && !transaction.isCompleted()) transactionManager.rollback(transaction);
                         throw failure;
+                    } finally {
+                        requestTransactions.clear();
                     }
                 }
             },org.springframework.security.web.authentication.AnonymousAuthenticationFilter.class)
             .authorizeHttpRequests(requests -> requests
-                .requestMatchers("/api/auth/login", "/api/auth/csrf", "/api/platform/login", "/actuator/health").permitAll()
+                .requestMatchers("/api/auth/login", "/api/auth/csrf", "/api/platform/login", "/api/public/trial/**", "/actuator/health").permitAll()
                 .requestMatchers("/api/platform/**").hasRole("PLATFORM")
                 .requestMatchers("/api/org/**").hasRole("ADMIN")
                 .requestMatchers("/api/admin/**").authenticated()
@@ -98,12 +122,21 @@ public class SecurityConfiguration {
     }
 
     private static boolean isBusinessRoute(String path) {
-        return path.startsWith("/api/admin/") || path.startsWith("/api/tasks/") || path.startsWith("/api/inspections/")
-                || path.startsWith("/api/repairs") || path.startsWith("/api/equipment/");
+        return path.startsWith("/api/admin/") || path.startsWith("/api/open/") || path.startsWith("/api/tasks/") || path.startsWith("/api/inspections/")
+                || path.startsWith("/api/repairs") || path.startsWith("/api/equipment/") || path.startsWith("/api/ai/");
     }
 
     private static String businessPermission(String method, String path) {
+        if (path.startsWith("/api/ai/knowledge/ask")) return "EQUIPMENT_READ";
+        if (path.startsWith("/api/ai/metrics")) return "REPORT_READ";
+        if (path.startsWith("/api/open/v1/equipment")) return "EQUIPMENT_READ";
+        if (path.startsWith("/api/open/v1/inspections")) return "INSPECTION_READ";
+        if (path.startsWith("/api/open/v1/repairs")) return "REPAIR_READ";
+        if (path.startsWith("/api/open/v1/reports")) return "REPORT_READ";
         if (path.startsWith("/api/admin/stats")) return "REPORT_READ";
+        if (path.startsWith("/api/admin/billing")) return "GET".equals(method) ? "REPORT_READ" : "ACCOUNT_MANAGE";
+        if (path.startsWith("/api/admin/audit-logs")) return "REPORT_READ";
+        if (path.startsWith("/api/admin/knowledge")) return "EQUIPMENT_READ";
         if (path.startsWith("/api/admin/accounts")) return "ACCOUNT_MANAGE";
         if (path.startsWith("/api/admin/demo")) return "EQUIPMENT_WRITE";
         if (path.startsWith("/api/admin/repairs")) return "GET".equals(method) ? "REPAIR_READ" : "REPAIR_WRITE";
@@ -118,13 +151,23 @@ public class SecurityConfiguration {
         if (path.startsWith("/api/tasks/")) return "GET".equals(method) ? "INSPECTION_READ" : "INSPECTION_WRITE";
         if (path.startsWith("/api/inspections/")) return "GET".equals(method) ? "INSPECTION_READ" : "INSPECTION_WRITE";
         if (path.startsWith("/api/repairs")) return "GET".equals(method) ? "REPAIR_READ" : "REPAIR_WRITE";
+        if (path.startsWith("/api/ai/")) return "REPAIR_READ";
         return null;
     }
+
+    private record ApiCredentialIdentity(String enterprise,String employee,java.util.List<String> scopes,long id){}
 
     private static boolean hasBusinessPermission(JdbcTemplate jdbc, String enterprise, String employeeNo,
             java.util.Set<com.smartinspect.auth.Role> roles, String permission) {
         if (roles.contains(com.smartinspect.auth.Role.ADMIN)) return true;
         if ("default".equals(enterprise)) {
+            boolean roleAllowed = switch (permission) {
+                case "EQUIPMENT_READ" -> roles.contains(com.smartinspect.auth.Role.INSPECTOR) || roles.contains(com.smartinspect.auth.Role.TECHNICIAN);
+                case "INSPECTION_READ", "INSPECTION_WRITE" -> roles.contains(com.smartinspect.auth.Role.INSPECTOR);
+                case "REPAIR_READ", "REPAIR_WRITE" -> roles.contains(com.smartinspect.auth.Role.EMPLOYEE) || roles.contains(com.smartinspect.auth.Role.TECHNICIAN);
+                default -> false;
+            };
+            if (roleAllowed) return true;
             String allowedRoles = switch (permission) {
                 case "EQUIPMENT_READ" -> "('ADMIN','INSPECTOR','TECHNICIAN')";
                 case "EQUIPMENT_WRITE", "REPORT_READ", "ACCOUNT_MANAGE" -> "('ADMIN')";

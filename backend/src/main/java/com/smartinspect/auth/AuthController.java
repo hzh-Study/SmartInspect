@@ -27,12 +27,14 @@ class AuthController {
     private final AppUserRepository users;
     private final PasswordEncoder encoder;
     private final JdbcTemplate jdbc;
+    private final EnterpriseRepository enterprises;
     private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
-    AuthController(AppUserRepository users, PasswordEncoder encoder, JdbcTemplate jdbc) {
+    AuthController(AppUserRepository users, PasswordEncoder encoder, JdbcTemplate jdbc,EnterpriseRepository enterprises) {
         this.users = users;
         this.encoder = encoder;
         this.jdbc = jdbc;
+        this.enterprises=enterprises;
     }
 
     @GetMapping("/csrf")
@@ -44,6 +46,7 @@ class AuthController {
             HttpServletResponse response) {
         String previousEnterprise = jdbc.queryForObject("select current_setting('smartinspect.enterprise_code', true)", String.class);
         jdbc.queryForObject("select set_config('smartinspect.enterprise_code', ?, true)", String.class, input.enterpriseCode());
+        if(enterprises.findById(input.enterpriseCode()).filter(Enterprise::isEnabled).isEmpty()||Boolean.FALSE.equals(jdbc.queryForObject("SELECT trial_plan<>'TRIAL' OR trial_ends_at IS NULL OR trial_ends_at>CURRENT_TIMESTAMP FROM enterprise WHERE code=?",Boolean.class,input.enterpriseCode())))throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"企业不存在、试用已到期或已停用");
         AppUser user = users.findByEnterpriseCodeAndEmployeeNo(input.enterpriseCode(), input.employeeNo())
                 .filter(AppUser::isEnabled)
                 .filter(candidate -> encoder.matches(input.password(), candidate.getPasswordHash()))

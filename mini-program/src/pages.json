@@ -1,7 +1,9 @@
 {
   "pages": [
     { "path": "pages/login/index", "style": { "navigationBarTitleText": "智巡云登录" } },
-    { "path": "pages/workbench/index", "style": { "navigationBarTitleText": "工作台" } }
+    { "path": "pages/workbench/index", "style": { "navigationBarTitleText": "工作台" } },
+    { "path": "pages/knowledge/index", "style": { "navigationBarTitleText": "设备知识库" } },
+    { "path": "pages/ai-inspection/index", "style": { "navigationBarTitleText": "巡检图像辅助" } }
   ],
   "globalStyle": { "navigationBarTextStyle": "black", "navigationBarBackgroundColor": "#ffffff", "backgroundColor": "#f4f7fb" }
 }

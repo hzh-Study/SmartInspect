@@ -28,6 +28,11 @@ async function login() {
     }
     const csrf = await call<{ token: string }>('/auth/csrf', 'GET')
     const session = await call<Session>('/auth/login', 'POST', { enterpriseCode: enterpriseCode.value, employeeNo: employeeNo.value, password: password.value, channel: "MOBILE" }, csrf.token)
+    try {
+      const miniProgramCode = await new Promise<string>((resolve, reject) => uni.login({ success: result => result.code ? resolve(result.code) : reject(new Error('微信未返回登录凭据')), fail: reject }))
+      const authenticatedCsrf = await call<{ token: string }>('/auth/csrf', 'GET')
+      await call<void>('/notifications/wechat/identity', 'POST', { code: miniProgramCode }, authenticatedCsrf.token)
+    } catch { /* Identity binding is optional when platform credentials are not configured. */ }
     uni.setStorageSync('smartinspect.session', session)
     uni.reLaunch({ url: '/pages/workbench/index' })
   } catch (error) { uni.showToast({ title: (error as Error).message, icon: 'none' }) }

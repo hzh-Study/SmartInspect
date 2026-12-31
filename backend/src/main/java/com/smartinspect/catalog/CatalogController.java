@@ -22,10 +22,12 @@ class CatalogController {
     private final com.smartinspect.planning.InspectionTaskRepository tasks;
     private final com.smartinspect.auth.AppUserRepository users;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final com.smartinspect.repairs.PrivateObjectStorage storage;
+    private final com.smartinspect.PlanQuotaService quota;
 
     CatalogController(FacilityLocationRepository locations, DeviceCategoryRepository categories,
-            EquipmentRepository equipment, InspectionItemRepository inspectionItems, RepairOrderRepository repairs,com.smartinspect.planning.InspectionTaskRepository tasks,com.smartinspect.auth.AppUserRepository users,org.springframework.jdbc.core.JdbcTemplate jdbc) {
-        this.locations = locations; this.categories = categories; this.equipment = equipment; this.inspectionItems = inspectionItems; this.repairs=repairs; this.tasks=tasks; this.users=users;this.jdbc=jdbc;
+            EquipmentRepository equipment, InspectionItemRepository inspectionItems, RepairOrderRepository repairs,com.smartinspect.planning.InspectionTaskRepository tasks,com.smartinspect.auth.AppUserRepository users,org.springframework.jdbc.core.JdbcTemplate jdbc,com.smartinspect.repairs.PrivateObjectStorage storage,com.smartinspect.PlanQuotaService quota) {
+        this.locations = locations; this.categories = categories; this.equipment = equipment; this.inspectionItems = inspectionItems; this.repairs=repairs; this.tasks=tasks; this.users=users;this.jdbc=jdbc;this.storage=storage;this.quota=quota;
     }
 
     @GetMapping("/api/admin/locations")
@@ -92,6 +94,7 @@ class CatalogController {
     @PostMapping("/api/admin/equipment") @ResponseStatus(HttpStatus.CREATED)
     EquipmentView createEquipment(@Valid @RequestBody CreateEquipment input, org.springframework.security.core.Authentication actor) {
         String enterprise = (String) actor.getDetails();
+        quota.requireDeviceCapacity(enterprise);
         if (equipment.existsByCode(input.code())) throw new ResponseStatusException(HttpStatus.CONFLICT, "设备编号已存在");
         DeviceCategory category = categories.findById(input.categoryId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "设备分类不存在"));
         FacilityLocation location = locations.findByIdAndEnterpriseCode(input.locationId(), enterprise).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "设备位置不存在"));
@@ -117,28 +120,68 @@ class CatalogController {
         for(com.smartinspect.planning.InspectionTask task:tasks.findByEquipmentIdAndStatusIn(device.getId(),List.of("PENDING","SYSTEM_DELAY"))) {
             if(!task.isOverdueAt(now)) task.cancel("设备停用："+input.reason().trim(),actor.getName());
         }
+        String previousRepairStatus=repairStatus(device);
         device.disable();
+        recordStatus(device,previousRepairStatus,"DISABLED",actor.getName(),input.reason().trim());
         return EquipmentView.from(device,repairStatus(device));
     }
 
     @PostMapping("/api/admin/equipment/{equipmentId}/enable")
-    EquipmentView enable(@PathVariable Long equipmentId) {
+    EquipmentView enable(@PathVariable Long equipmentId,java.security.Principal actor) {
         Equipment device=requireEquipment(equipmentId);
         if(!"DISABLED".equals(device.getStatus())) throw new ResponseStatusException(HttpStatus.CONFLICT,"设备当前不可恢复");
         device.enable();
+        recordStatus(device,"DISABLED",repairStatus(device),actor.getName(),"恢复启用");
         return EquipmentView.from(device,repairStatus(device));
     }
 
     @PostMapping("/api/admin/equipment/{equipmentId}/archive")
-    EquipmentView archive(@PathVariable Long equipmentId) {
+    EquipmentView archive(@PathVariable Long equipmentId,java.security.Principal actor) {
         Equipment device=requireEquipment(equipmentId);
         if(!"DISABLED".equals(device.getStatus())) throw new ResponseStatusException(HttpStatus.CONFLICT,"请先停用设备");
         if(!repairs.findByEquipmentIdAndStatusIn(device.getId(),List.of("NEW","ASSIGNED","IN_PROGRESS","PENDING_ACCEPTANCE")).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,"存在未结束工单，不能归档");
         }
         device.archive();
+        recordStatus(device,"DISABLED","ARCHIVED",actor.getName(),"归档");
         return EquipmentView.from(device,repairStatus(device));
     }
+
+    @PostMapping("/api/admin/equipment/{equipmentId}/scrap")
+    EquipmentView scrap(@PathVariable Long equipmentId,@Valid @RequestBody DisableEquipment input,java.security.Principal actor){
+        Equipment device=requireEquipment(equipmentId);
+        if(!"DISABLED".equals(device.getStatus()))throw new ResponseStatusException(HttpStatus.CONFLICT,"请先停用设备");
+        if(!repairs.findByEquipmentIdAndStatusIn(device.getId(),List.of("NEW","ASSIGNED","IN_PROGRESS","PENDING_ACCEPTANCE")).isEmpty())throw new ResponseStatusException(HttpStatus.CONFLICT,"存在未结束工单，不能报废");
+        device.scrap();recordStatus(device,"DISABLED","SCRAPPED",actor.getName(),input.reason().trim());
+        return EquipmentView.from(device,repairStatus(device));
+    }
+
+    private void recordStatus(Equipment device,String before,String after,String actor,String reason){jdbc.update("INSERT INTO equipment_status_event(equipment_id,previous_status,new_status,actor_employee_no,reason) VALUES (?,?,?,?,?)",device.getId(),before,after,actor,reason);}
+    @GetMapping("/api/admin/equipment/{equipmentId}/status-history")
+    List<StatusEvent> statusHistory(@PathVariable Long equipmentId){requireEquipment(equipmentId);return jdbc.query("SELECT previous_status,new_status,actor_employee_no,reason,created_at FROM equipment_status_event WHERE equipment_id=? ORDER BY created_at DESC,id DESC",(rs,row)->new StatusEvent(rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getObject(5,java.time.OffsetDateTime.class)),equipmentId);}
+    record StatusEvent(String previousStatus,String newStatus,String actor,String reason,java.time.OffsetDateTime createdAt){}
+
+    @GetMapping("/api/admin/equipment/{equipmentId}/warranty")
+    WarrantyView warranty(@PathVariable Long equipmentId){return WarrantyView.from(requireEquipment(equipmentId));}
+    @PutMapping("/api/admin/equipment/{equipmentId}/warranty")
+    WarrantyView updateWarranty(@PathVariable Long equipmentId,@Valid @RequestBody WarrantyInput input){Equipment device=requireEquipment(equipmentId);device.updateWarranty(input.provider(),input.expiresOn(),input.notes());return WarrantyView.from(device);}
+    record WarrantyInput(@Size(max=160) String provider,java.time.LocalDate expiresOn,@Size(max=1000) String notes){}
+    record WarrantyView(String provider,java.time.LocalDate expiresOn,String notes){static WarrantyView from(Equipment e){return new WarrantyView(e.getWarrantyProvider(),e.getWarrantyExpiresOn(),e.getWarrantyNotes());}}
+
+    @PostMapping(value="/api/admin/equipment/{equipmentId}/attachments",consumes="multipart/form-data") @ResponseStatus(HttpStatus.CREATED)
+    AttachmentView uploadAttachment(@PathVariable Long equipmentId,@RequestParam String kind,@RequestPart("file") org.springframework.web.multipart.MultipartFile file,java.security.Principal actor) throws java.io.IOException {
+        requireEquipment(equipmentId);
+        if(!List.of("MANUAL","DRAWING","OTHER").contains(kind)||file.isEmpty()||file.getSize()>1_048_576||!List.of("application/pdf","image/png","image/jpeg").contains(file.getContentType()))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"附件类型或大小不符合要求");
+        String name=org.springframework.util.StringUtils.cleanPath(file.getOriginalFilename()==null?"attachment":file.getOriginalFilename()).replace('\\','/');name=name.substring(name.lastIndexOf('/')+1);
+        if(name.isBlank()||name.length()>200)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"文件名无效");
+        String key=storage.store("equipment-attachments",file.getContentType(),file.getBytes());
+        return jdbc.queryForObject("INSERT INTO equipment_attachment(equipment_id,kind,name,content_type,object_key,uploaded_by) VALUES (?,?,?,?,?,?) RETURNING id,kind,name,uploaded_by,uploaded_at",(rs,row)->new AttachmentView(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getObject(5,java.time.OffsetDateTime.class)),equipmentId,kind,name,file.getContentType(),key,actor.getName());
+    }
+    @GetMapping("/api/admin/equipment/{equipmentId}/attachments")
+    List<AttachmentView> attachments(@PathVariable Long equipmentId){requireEquipment(equipmentId);return jdbc.query("SELECT id,kind,name,uploaded_by,uploaded_at FROM equipment_attachment WHERE equipment_id=? ORDER BY id DESC",(rs,row)->new AttachmentView(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getObject(5,java.time.OffsetDateTime.class)),equipmentId);}
+    @GetMapping("/api/admin/equipment/{equipmentId}/attachments/{attachmentId}")
+    org.springframework.http.ResponseEntity<byte[]> attachment(@PathVariable Long equipmentId,@PathVariable Long attachmentId){requireEquipment(equipmentId);var rows=jdbc.query("SELECT object_key,content_type FROM equipment_attachment WHERE equipment_id=? AND id=?",(rs,row)->new String[]{rs.getString(1),rs.getString(2)},equipmentId,attachmentId);if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND);return org.springframework.http.ResponseEntity.ok().contentType(org.springframework.http.MediaType.parseMediaType(rows.getFirst()[1])).header("Content-Disposition","attachment").cacheControl(org.springframework.http.CacheControl.noStore()).body(storage.read(rows.getFirst()[0]).asByteArray());}
+    record AttachmentView(long id,String kind,String name,String uploadedBy,java.time.OffsetDateTime uploadedAt){}
 
     @GetMapping("/api/admin/equipment/{equipmentId}/inspection-items")
     List<InspectionItemView> inspectionItems(@PathVariable Long equipmentId) {

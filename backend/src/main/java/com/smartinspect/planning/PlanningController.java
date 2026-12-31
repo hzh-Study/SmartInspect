@@ -47,9 +47,10 @@ class PlanningController {
 
     @PostMapping("/api/admin/plans") @ResponseStatus(HttpStatus.CREATED)
     PlanView create(@Valid @RequestBody CreatePlan input, Authentication actor) {
-        if (!input.frequency().equals("DAILY") && !input.frequency().equals("WEEKLY")) throw bad("计划频率无效");
+        if (!Set.of("DAILY", "WEEKLY", "INTERVAL_DAYS", "INTERVAL_WEEKS").contains(input.frequency())) throw bad("计划频率无效");
+        if ((input.interval()!=null && input.interval()<1) || (input.frequency().startsWith("INTERVAL_") && input.interval()==null)) throw bad("间隔必须为正整数");
         if (input.validTo()!=null && input.validTo().isBefore(input.validFrom())) throw bad("结束日期不能早于开始日期");
-        if (input.frequency().equals("WEEKLY") && input.weekdays().isEmpty()) throw bad("每周计划至少选择一天");
+        if ((input.frequency().equals("WEEKLY") || input.frequency().equals("INTERVAL_WEEKS")) && input.weekdays().isEmpty()) throw bad("每周计划至少选择一天");
         if (input.weekdays().stream().anyMatch(day -> day < 1 || day > 7)) throw bad("星期值必须在 1 到 7 之间");
         if (input.windowEnd().compareTo(input.windowStart()) <= 0) throw bad("巡检时间窗口必须在同一天内且结束时间晚于开始时间");
         String enterprise = (String) actor.getDetails();
@@ -59,6 +60,7 @@ class PlanningController {
                 .filter(u->u.hasRole(Role.INSPECTOR) || Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM app_user_custom_role ur JOIN custom_role r ON r.id=ur.role_id JOIN custom_role_permission p ON p.role_id=r.id WHERE ur.user_id=? AND r.enterprise_code=? AND p.permission='INSPECTION_WRITE')", Boolean.class, u.getId(), enterprise)))
                 .orElseThrow(()->bad("巡检员账号无效或未授予巡检权限"));
         InspectionPlan plan=new InspectionPlan(enterprise,input.name(),input.frequency(),input.weekdays().stream().sorted().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")),input.validFrom(),input.validTo(),input.windowStart(),input.windowEnd(),assignee.getEmployeeNo());
+        if (input.interval()!=null) plan.setRecurrenceInterval(input.interval());
         for(Long id:input.equipmentIds()){
             Equipment device=equipment.findById(id).filter(e->"ENABLED".equals(e.getStatus())).orElseThrow(()->bad("计划中的设备无效或已停用"));
             Boolean withinAssigneeScope=jdbc.queryForObject("SELECT business_scope_allows(?, (SELECT department_id FROM app_user WHERE enterprise_code=? AND employee_no=?), ?)", Boolean.class, enterprise, enterprise, assignee.getEmployeeNo(), device.getLocation().getId());
@@ -84,6 +86,16 @@ class PlanningController {
             }
         }
         return new Preview(plan.getId(),next,next.size(),List.copyOf(conflicts));
+    }
+
+    @PostMapping("/api/admin/tasks/extra") @ResponseStatus(HttpStatus.CREATED)
+    PublishResult extraTask(@Valid @RequestBody ExtraTask input, Authentication actor) {
+        if(LocalDateTime.of(input.date(),input.windowEnd()).isBefore(LocalDateTime.now(BUSINESS_ZONE))) throw bad("加检截止时间不能早于当前时间");
+        CreatePlan plan=new CreatePlan(input.name(),"DAILY",Set.of(1),1,input.date(),input.date(),input.windowStart(),input.windowEnd(),input.assigneeEmployeeNo(),input.equipmentIds());
+        PlanView saved=create(plan,actor);
+        PublishResult result=publish(saved.id(),input.date(),input.date());
+        if(!result.failures().isEmpty())throw new ResponseStatusException(HttpStatus.CONFLICT,"加检任务生成失败");
+        return result;
     }
 
     @PostMapping("/api/admin/plans/{planId}/publish")
@@ -145,12 +157,14 @@ class PlanningController {
     @PutMapping("/api/admin/plans/{planId}")
     PlanView update(@PathVariable Long planId,@Valid @RequestBody UpdatePlan input){
         InspectionPlan plan=requirePlan(planId);
-        if(input.frequency()!=null&&!input.frequency().equals("DAILY")&&!input.frequency().equals("WEEKLY"))throw bad("计划频率无效");
+        if(input.frequency()!=null&&!Set.of("DAILY","WEEKLY","INTERVAL_DAYS","INTERVAL_WEEKS").contains(input.frequency()))throw bad("计划频率无效");
+        if(input.interval()!=null&&input.interval()<1)throw bad("间隔必须为正整数");
         if(input.weekdays()!=null&&(input.weekdays().isEmpty()||input.weekdays().stream().anyMatch(day->day<1||day>7)))throw bad("星期值必须在 1 到 7 之间");
         if(input.windowStart()!=null&&input.windowEnd()!=null&&input.windowEnd().compareTo(input.windowStart())<=0)throw bad("巡检时间窗口无效");
         if(input.assigneeEmployeeNo()!=null){users.findByEmployeeNo(input.assigneeEmployeeNo()).filter(AppUser::isEnabled).filter(u->u.hasRole(Role.INSPECTOR)).orElseThrow(()->bad("巡检员账号无效"));}
         String weekdays=input.weekdays()==null?null:input.weekdays().stream().sorted().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
         plan.update(input.name(),input.frequency(),weekdays,input.validFrom(),input.validTo(),input.windowStart(),input.windowEnd(),input.assigneeEmployeeNo());
+        if(input.interval()!=null)plan.setRecurrenceInterval(input.interval());
         return PlanView.from(plan);
     }
 
@@ -163,8 +177,41 @@ class PlanningController {
         task.cancel(input.reason(),authentication.getName()); return TaskView.from(task);
     }
 
+    @PostMapping("/api/admin/tasks/{taskId}/transfer")
+    TaskView transfer(@PathVariable Long taskId, @Valid @RequestBody TransferTask input, Authentication actor) {
+        InspectionTask task=tasks.findForUpdate(taskId).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"任务不存在"));
+        if(!Set.of("PENDING","SYSTEM_DELAY").contains(task.getStatus())) throw new ResponseStatusException(HttpStatus.CONFLICT,"当前任务状态不可转派");
+        String enterprise=(String) actor.getDetails();
+        AppUser assignee=users.findByEnterpriseCodeAndEmployeeNo(enterprise,input.employeeNo()).filter(AppUser::isEnabled)
+            .filter(u->u.hasRole(Role.INSPECTOR) || Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM app_user_custom_role ur JOIN custom_role r ON r.id=ur.role_id JOIN custom_role_permission p ON p.role_id=r.id WHERE ur.user_id=? AND r.enterprise_code=? AND p.permission='INSPECTION_WRITE')", Boolean.class,u.getId(),enterprise)))
+            .orElseThrow(()->bad("巡检员账号无效或未授予巡检权限"));
+        Long locationId=task.getEquipment().getLocation().getId();
+        String owner=task.getEquipment().getOwnerEmployeeNo();
+        Long departmentId=owner==null?null:jdbc.query("SELECT department_id FROM app_user WHERE enterprise_code=? AND employee_no=?",rs->rs.next()?(Long)rs.getObject(1):null,enterprise,owner);
+        String previousEmployee=jdbc.queryForObject("select current_setting('smartinspect.employee_no', true)",String.class);
+        String previousSystem=jdbc.queryForObject("select current_setting('smartinspect.system', true)",String.class);
+        String previousPermission=jdbc.queryForObject("select current_setting('smartinspect.permission', true)",String.class);
+        Boolean allowed;
+        try {
+            jdbc.queryForObject("select set_config('smartinspect.employee_no', ?, true)",String.class,assignee.getEmployeeNo());
+            jdbc.queryForObject("select set_config('smartinspect.system', 'false', true)",String.class);
+            jdbc.queryForObject("select set_config('smartinspect.permission', 'INSPECTION_WRITE', true)",String.class);
+            allowed=jdbc.queryForObject("SELECT business_scope_allows(?, ?, ?)",Boolean.class,enterprise,departmentId,locationId);
+        } finally {
+            jdbc.queryForObject("select set_config('smartinspect.employee_no', ?, true)",String.class,previousEmployee==null?"":previousEmployee);
+            jdbc.queryForObject("select set_config('smartinspect.system', ?, true)",String.class,previousSystem==null?"":previousSystem);
+            jdbc.queryForObject("select set_config('smartinspect.permission', ?, true)",String.class,previousPermission==null?"":previousPermission);
+        }
+        if(!Boolean.TRUE.equals(allowed))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"巡检员和设备不在同一有效授权范围");
+        String previous=task.getAssigneeEmployeeNo();
+        if(previous.equals(assignee.getEmployeeNo()))throw bad("新巡检员不能与原巡检员相同");
+        task.handover(assignee.getEmployeeNo());
+        jdbc.update("INSERT INTO inspection_task_transfer(task_id,enterprise_code,previous_employee_no,new_employee_no,actor_employee_no,reason) VALUES (?,?,?,?,?,?)",taskId,enterprise,previous,assignee.getEmployeeNo(),actor.getName(),input.reason());
+        return TaskView.from(task);
+    }
+
     @GetMapping("/api/admin/tasks/overdue")
-    List<TaskView> overdueForAdmin() { java.time.OffsetDateTime now=java.time.OffsetDateTime.now(BUSINESS_ZONE); return tasks.findAllByOrderByExecuteDateAscWindowStartAsc().stream().filter(t->t.isOverdueAt(now)).map(TaskView::from).toList(); }
+    List<TaskView> overdueForAdmin(@RequestParam(defaultValue="false") boolean escalated) { java.time.OffsetDateTime now=java.time.OffsetDateTime.now(BUSINESS_ZONE); return tasks.findAllByOrderByExecuteDateAscWindowStartAsc().stream().filter(t->t.isOverdueAt(escalated?now.minusHours(24):now)).map(TaskView::from).toList(); }
 
     @GetMapping("/api/tasks/mine/overdue")
     List<TaskView> overdueMine(Authentication authentication) { java.time.OffsetDateTime now=java.time.OffsetDateTime.now(BUSINESS_ZONE); return tasks.findAllByOrderByExecuteDateAscWindowStartAsc().stream().filter(t->t.getAssigneeEmployeeNo().equals(authentication.getName())&&t.isOverdueAt(now)).map(TaskView::from).toList(); }
@@ -198,14 +245,16 @@ class PlanningController {
     private void recordFailure(InspectionPlan plan,Equipment device,LocalDate date,String reason){if(!failures.existsByPlanIdAndEquipmentIdAndExecuteDateAndResolvedFalse(plan.getId(),device.getId(),date)) failures.save(new ScheduleFailure(plan,device,date,reason));}
     private LocalDate firstDate(InspectionPlan plan,LocalDate requested){LocalDate today=LocalDate.now(BUSINESS_ZONE);LocalDate start=requested==null?(today.isAfter(plan.getValidFrom())?today:plan.getValidFrom()):(requested.isAfter(plan.getValidFrom())?requested:plan.getValidFrom());return start;}
     private boolean afterPlanEnd(InspectionPlan plan,LocalDate date){return plan.getValidTo()!=null&&date.isAfter(plan.getValidTo());}
-    private boolean matches(InspectionPlan plan,LocalDate date){if(date.isBefore(plan.getValidFrom()))return false;return switch(plan.getFrequency()){case "DAILY"->true;case "WEEKLY"->java.util.Arrays.stream(plan.getWeekdays().split(",")).anyMatch(day->Integer.parseInt(day)==date.getDayOfWeek().getValue());default->false;};}
+    private boolean matches(InspectionPlan plan,LocalDate date){return plan.matches(date);}
     private InspectionPlan requirePlan(Long id){return plans.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"计划不存在"));}
     private ResponseStatusException bad(String message){return new ResponseStatusException(HttpStatus.BAD_REQUEST,message);}
 
-    record CreatePlan(@NotBlank String name,@NotBlank String frequency,@NotEmpty Set<Integer> weekdays,@NotNull LocalDate validFrom,LocalDate validTo,@NotNull LocalTime windowStart,@NotNull LocalTime windowEnd,@NotBlank String assigneeEmployeeNo,@NotEmpty Set<Long> equipmentIds){}
+    record CreatePlan(@NotBlank String name,@NotBlank String frequency,@NotEmpty Set<Integer> weekdays,Integer interval,@NotNull LocalDate validFrom,LocalDate validTo,@NotNull LocalTime windowStart,@NotNull LocalTime windowEnd,@NotBlank String assigneeEmployeeNo,@NotEmpty Set<Long> equipmentIds){}
     record CancelTask(@NotBlank @Size(max=500) String reason){}
-    record UpdatePlan(String name,String frequency,Set<Integer> weekdays,LocalDate validFrom,LocalDate validTo,LocalTime windowStart,LocalTime windowEnd,String assigneeEmployeeNo){}
-    record PlanView(Long id,String name,String frequency,String assigneeEmployeeNo,int equipmentCount,boolean active){static PlanView from(InspectionPlan p){return new PlanView(p.getId(),p.getName(),p.getFrequency(),p.getAssigneeEmployeeNo(),p.getDevices().size(),p.isActive());}}
+    record TransferTask(@NotBlank String employeeNo,@NotBlank @Size(max=500) String reason){}
+    record ExtraTask(@NotBlank String name,@NotNull LocalDate date,@NotNull LocalTime windowStart,@NotNull LocalTime windowEnd,@NotBlank String assigneeEmployeeNo,@NotEmpty Set<Long> equipmentIds){}
+    record UpdatePlan(String name,String frequency,Set<Integer> weekdays,Integer interval,LocalDate validFrom,LocalDate validTo,LocalTime windowStart,LocalTime windowEnd,String assigneeEmployeeNo){}
+    record PlanView(Long id,String name,String frequency,int interval,String assigneeEmployeeNo,int equipmentCount,boolean active){static PlanView from(InspectionPlan p){return new PlanView(p.getId(),p.getName(),p.getFrequency(),p.getRecurrenceInterval(),p.getAssigneeEmployeeNo(),p.getDevices().size(),p.isActive());}}
     record PlannedTask(LocalDate executeDate,String equipmentCode,String assigneeEmployeeNo,LocalTime windowStart,LocalTime windowEnd){}
     record Preview(Long planId,List<PlannedTask> nextTasks,int taskCount,List<String> conflicts){}
     record PublishResult(Long planId,int created,List<String> failures){}

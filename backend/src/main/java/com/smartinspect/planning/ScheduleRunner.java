@@ -50,8 +50,7 @@ class ScheduleRunner {
 
     private void generate(InspectionPlan plan,LocalDate date) {
         if(date.isBefore(plan.getValidFrom())||(plan.getValidTo()!=null&&date.isAfter(plan.getValidTo()))) return;
-        boolean matches=switch(plan.getFrequency()){case "DAILY"->true;case "WEEKLY"->java.util.Arrays.stream(plan.getWeekdays().split(",")).anyMatch(d->Integer.parseInt(d)==date.getDayOfWeek().getValue());default->false;};
-        if(!matches) return;
+        if(!plan.matches(date)) return;
         for(PlanEquipment link:plan.getDevices()) {
             Equipment device=link.getEquipment();
             if(tasks.existsByPlanIdAndEquipmentIdAndExecuteDate(plan.getId(),device.getId(),date)) continue;

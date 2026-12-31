@@ -53,16 +53,13 @@ class RepairOrderTest {
     @Autowired InspectionTaskRepository tasks;
     @Autowired InspectionPlanRepository plans;
     @Autowired ScheduleFailureRepository failures;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
     @MockitoBean S3Client s3;
     @BeforeEach void resetData() {
-        repairs.deleteAll();
-        submissions.deleteAll(); failures.deleteAll(); tasks.deleteAll(); plans.deleteAll();
-        inspectionItems.deleteAll();
-        equipment.deleteAll(); categories.deleteAll(); locations.deleteAll(); users.deleteAll(); reset(s3);
-        users.save(new AppUser("inspector", "巡检员", encoder.encode("Inspector-Password-2026!"), Set.of(Role.EMPLOYEE, Role.INSPECTOR)));
-        categories.save(new DeviceCategory("水泵")); locations.save(new FacilityLocation("B2", null));
-        equipment.save(new Equipment("PUMP-001", "排水泵", categories.findAll().getFirst(), locations.findAll().getFirst()));
+        reset(s3);new org.springframework.transaction.support.TransactionTemplate(transactions).execute(status->{jdbc.queryForObject("select set_config('smartinspect.enterprise_code','default',true)",String.class);jdbc.queryForObject("select set_config('smartinspect.system','true',true)",String.class);repairs.deleteAllInBatch();submissions.deleteAllInBatch();failures.deleteAllInBatch();tasks.deleteAllInBatch();jdbc.update("DELETE FROM plan_equipment");plans.deleteAllInBatch();inspectionItems.deleteAllInBatch();equipment.deleteAllInBatch();categories.deleteAllInBatch();locations.deleteAllInBatch();users.deleteAllInBatch();users.save(new AppUser("inspector","巡检员",encoder.encode("Inspector-Password-2026!"),Set.of(Role.EMPLOYEE,Role.INSPECTOR)));var category=categories.saveAndFlush(new DeviceCategory("水泵"));var location=locations.saveAndFlush(new FacilityLocation("B2",null));equipment.saveAndFlush(new Equipment("PUMP-001","排水泵",category,location));return null;});
     }
+    private Equipment saveEquipment(String categoryName,String locationName,String code,String name){return new org.springframework.transaction.support.TransactionTemplate(transactions).execute(status->{jdbc.queryForObject("select set_config('smartinspect.system','true',true)",String.class);var category=categories.saveAndFlush(new DeviceCategory(categoryName));var location=locations.saveAndFlush(new FacilityLocation(locationName,null));return equipment.saveAndFlush(new Equipment(code,name,category,location));});}
     @Test void employeeExplicitlyReportsAndCanTrackOnlyTheirOwnOrder() throws Exception {
         MockHttpSession inspector = login("inspector", "Inspector-Password-2026!");
         MockMultipartFile photo = new MockMultipartFile("photo", "fault.png", "image/png", new byte[]{1,2,3});
@@ -202,8 +199,8 @@ class RepairOrderTest {
         mvc.perform(post("/api/repairs/"+ticket+"/approve").session(reporter).with(csrf()).contentType("application/json").content("{\"version\":5}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
         mvc.perform(get("/api/repairs/"+ticket+"/work").session(reporter)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
-        mvc.perform(get("/api/repairs/"+ticket+"/events").session(reporter)).andExpect(jsonPath("$[3].eventType").value("REJECTED"))
-            .andExpect(jsonPath("$[3].detail").value("仍然漏水"));
+        mvc.perform(get("/api/repairs/"+ticket+"/events").session(reporter)).andExpect(jsonPath("$[4].eventType").value("REJECTED"))
+            .andExpect(jsonPath("$[4].detail").value("仍然漏水"));
     }
     @Test void equipmentRemainsFaultyUntilAllOpenOrdersFinish() throws Exception {
         MockHttpSession reporter=login("inspector","Inspector-Password-2026!");
@@ -248,8 +245,8 @@ class RepairOrderTest {
         mvc.perform(post("/api/repairs/"+ticket+"/complete").session(tech).with(csrf()).contentType("application/json").content("{\"version\":2,\"cause\":\"磨损\",\"resolution\":\"更换\",\"parts\":\"无\",\"minutes\":30}")).andExpect(status().isOk());
         mvc.perform(post("/api/admin/repairs/"+ticket+"/approve-on-behalf").session(admin).with(csrf()).contentType("application/json").content("{\"version\":3,\"reason\":\"报修人无法联系\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
-        mvc.perform(get("/api/repairs/"+ticket+"/events").session(reporter)).andExpect(jsonPath("$[3].employeeNo").value("admin2"))
-            .andExpect(jsonPath("$[3].detail").value("报修人无法联系"));
+        mvc.perform(get("/api/repairs/"+ticket+"/events").session(reporter)).andExpect(jsonPath("$[4].employeeNo").value("admin2"))
+            .andExpect(jsonPath("$[4].detail").value("报修人无法联系"));
     }
     @Test void concurrentAssignmentsAllowOnlyOneAdminToWin() throws Exception {
         users.save(new AppUser("admin2", "管理员", encoder.encode("Admin-Password-2026!"), Set.of(Role.EMPLOYEE, Role.ADMIN)));
@@ -265,7 +262,7 @@ class RepairOrderTest {
             var second=pool.submit(()->{start.await();return mvc.perform(post("/api/admin/repairs/"+ticket+"/assign").session(admin2).with(csrf()).contentType("application/json").content("{\"technician\":\"tech2\",\"version\":0}")).andReturn().getResponse().getStatus();});
             start.countDown();org.junit.jupiter.api.Assertions.assertEquals(Set.of(200,409),Set.of(first.get(),second.get()));
         } finally { pool.shutdownNow(); }
-        mvc.perform(get("/api/repairs/"+ticket+"/events").session(reporter)).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/repairs/"+ticket+"/events").session(reporter)).andExpect(jsonPath("$.length()").value(2));
     }
     @Test void adminWhoAcceptedWorkCannotApproveThatOrder() throws Exception {
         users.save(new AppUser("admintech", "管理员维修工", encoder.encode("Admin-Password-2026!"), Set.of(Role.EMPLOYEE, Role.ADMIN, Role.TECHNICIAN)));
@@ -316,8 +313,8 @@ class RepairOrderTest {
                 .content("{\"version\":4,\"cause\":\"密封老化\",\"resolution\":\"更换\",\"parts\":\"密封圈\",\"minutes\":30}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING_ACCEPTANCE"));
         mvc.perform(get("/api/repairs/"+ticket+"/events").session(reporter)).andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].eventType").value("ASSIGNED"))
-            .andExpect(jsonPath("$[4].eventType").value("COMPLETED"));
+            .andExpect(jsonPath("$[1].eventType").value("ASSIGNED"))
+            .andExpect(jsonPath("$[5].eventType").value("COMPLETED"));
     }
     @Test void rejectedOrderCanBeReassignedAfterOriginalTechnicianDisabled() throws Exception {
         users.save(new AppUser("admin2", "管理员", encoder.encode("Admin-Password-2026!"), Set.of(Role.EMPLOYEE, Role.ADMIN)));
@@ -336,6 +333,72 @@ class RepairOrderTest {
         mvc.perform(post("/api/repairs/"+ticket+"/complete").session(tech2).with(csrf()).contentType("application/json").content("{\"version\":6,\"cause\":\"再次检查\",\"resolution\":\"更换\",\"parts\":\"圈\",\"minutes\":20}")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING_ACCEPTANCE"));
     }
 
+    @Test void administratorCanSetPriorityAndDeadlines() throws Exception {
+        users.save(new AppUser("admin2", "管理员", encoder.encode("Admin-Password-2026!"), Set.of(Role.EMPLOYEE, Role.ADMIN)));
+        MockHttpSession reporter=login("inspector","Inspector-Password-2026!"), admin=login("admin2","Admin-Password-2026!");
+        MvcResult created=mvc.perform(post("/api/repairs").session(reporter).with(csrf()).contentType("application/json").content("{\"deviceCode\":\"PUMP-001\",\"description\":\"漏水\"}"))
+            .andExpect(status().isCreated()).andReturn();
+        String ticket=com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(),"$.ticketNo");
+        mvc.perform(post("/api/admin/repairs/"+ticket+"/service-targets").session(admin).with(csrf()).contentType("application/json")
+                .content("{\"version\":0,\"priority\":\"HIGH\",\"responseDueAt\":\"2030-01-01T01:00:00+08:00\",\"completionDueAt\":\"2030-01-02T01:00:00+08:00\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.priority").value("HIGH"))
+            .andExpect(jsonPath("$.responseDueAt").exists()).andExpect(jsonPath("$.completionDueAt").exists());
+        mvc.perform(get("/api/admin/repairs").param("priority","HIGH").session(admin)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/admin/repairs").param("priority","LOW").session(admin)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+    @Test void overdueTargetsAreVisibleOnDispatchList() throws Exception {
+        users.save(new AppUser("admin2", "管理员", encoder.encode("Admin-Password-2026!"), Set.of(Role.EMPLOYEE, Role.ADMIN)));
+        MockHttpSession reporter=login("inspector","Inspector-Password-2026!"), admin=login("admin2","Admin-Password-2026!");
+        MvcResult created=mvc.perform(post("/api/repairs").session(reporter).with(csrf()).contentType("application/json").content("{\"deviceCode\":\"PUMP-001\",\"description\":\"漏水\"}"))
+            .andExpect(status().isCreated()).andReturn();
+        String ticket=com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(),"$.ticketNo");
+        mvc.perform(post("/api/admin/repairs/"+ticket+"/service-targets").session(admin).with(csrf()).contentType("application/json")
+                .content("{\"version\":0,\"priority\":\"HIGH\",\"responseDueAt\":\"2020-01-01T00:00:00Z\",\"completionDueAt\":\"2020-01-02T00:00:00Z\"}"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/admin/repairs").session(admin)).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].responseOverdue").value(true)).andExpect(jsonPath("$[0].completionOverdue").value(true));
+    }
+    @Test void reporterCanRateCompletedRepairOnce() throws Exception {
+        users.save(new AppUser("admin2","管理员",encoder.encode("Admin-Password-2026!"),Set.of(Role.EMPLOYEE,Role.ADMIN)));
+        users.save(new AppUser("tech1","维修工",encoder.encode("Tech-Password-2026!"),Set.of(Role.EMPLOYEE,Role.TECHNICIAN)));
+        MockHttpSession reporter=login("inspector","Inspector-Password-2026!"),admin=login("admin2","Admin-Password-2026!"),tech=login("tech1","Tech-Password-2026!");
+        MvcResult created=mvc.perform(post("/api/repairs").session(reporter).with(csrf()).contentType("application/json").content("{\"deviceCode\":\"PUMP-001\",\"description\":\"漏水\"}")).andExpect(status().isCreated()).andReturn();
+        String ticket=com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(),"$.ticketNo");
+        mvc.perform(post("/api/admin/repairs/"+ticket+"/assign").session(admin).with(csrf()).contentType("application/json").content("{\"technician\":\"tech1\",\"version\":0}")).andExpect(status().isOk());
+        mvc.perform(post("/api/repairs/"+ticket+"/accept").session(tech).with(csrf()).contentType("application/json").content("{\"version\":1}")).andExpect(status().isOk());
+        mvc.perform(post("/api/repairs/"+ticket+"/complete").session(tech).with(csrf()).contentType("application/json").content("{\"version\":2,\"cause\":\"磨损\",\"resolution\":\"更换\",\"parts\":\"无\",\"minutes\":30}")).andExpect(status().isOk());
+        mvc.perform(post("/api/repairs/"+ticket+"/approve").session(reporter).with(csrf()).contentType("application/json").content("{\"version\":3}")).andExpect(status().isOk());
+        mvc.perform(post("/api/repairs/"+ticket+"/rating").session(tech).with(csrf()).contentType("application/json").content("{\"version\":4,\"score\":5,\"comment\":\"满意\"}")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/repairs/"+ticket+"/rating").session(reporter).with(csrf()).contentType("application/json").content("{\"version\":4,\"score\":5,\"comment\":\"满意\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.score").value(5));
+        mvc.perform(post("/api/repairs/"+ticket+"/rating").session(reporter).with(csrf()).contentType("application/json").content("{\"version\":5,\"score\":4,\"comment\":\"重复\"}")).andExpect(status().isConflict());
+    }
+    @Test void completedRepairCanCreateLinkedRework() throws Exception {
+        users.save(new AppUser("admin2","管理员",encoder.encode("Admin-Password-2026!"),Set.of(Role.EMPLOYEE,Role.ADMIN)));
+        users.save(new AppUser("tech1","维修工",encoder.encode("Tech-Password-2026!"),Set.of(Role.EMPLOYEE,Role.TECHNICIAN)));
+        MockHttpSession reporter=login("inspector","Inspector-Password-2026!"),admin=login("admin2","Admin-Password-2026!"),tech=login("tech1","Tech-Password-2026!");
+        MvcResult created=mvc.perform(post("/api/repairs").session(reporter).with(csrf()).contentType("application/json").content("{\"deviceCode\":\"PUMP-001\",\"description\":\"漏水\"}")).andExpect(status().isCreated()).andReturn();
+        String ticket=com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(),"$.ticketNo");
+        mvc.perform(post("/api/admin/repairs/"+ticket+"/assign").session(admin).with(csrf()).contentType("application/json").content("{\"technician\":\"tech1\",\"version\":0}")).andExpect(status().isOk());
+        mvc.perform(post("/api/repairs/"+ticket+"/accept").session(tech).with(csrf()).contentType("application/json").content("{\"version\":1}")).andExpect(status().isOk());
+        mvc.perform(post("/api/repairs/"+ticket+"/complete").session(tech).with(csrf()).contentType("application/json").content("{\"version\":2,\"cause\":\"磨损\",\"resolution\":\"更换\",\"parts\":\"无\",\"minutes\":30}")).andExpect(status().isOk());
+        mvc.perform(post("/api/repairs/"+ticket+"/approve").session(reporter).with(csrf()).contentType("application/json").content("{\"version\":3}")).andExpect(status().isOk());
+        mvc.perform(post("/api/repairs/"+ticket+"/rework").session(reporter).with(csrf()).contentType("application/json").content("{\"description\":\"再次漏水\"}"))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("NEW")).andExpect(jsonPath("$.originalTicketNo").value(ticket));
+    }
+    @Test void repairWorkStoresStructuredPartsAndConsumables() throws Exception {
+        users.save(new AppUser("admin2","管理员",encoder.encode("Admin-Password-2026!"),Set.of(Role.EMPLOYEE,Role.ADMIN)));
+        users.save(new AppUser("tech1","维修工",encoder.encode("Tech-Password-2026!"),Set.of(Role.EMPLOYEE,Role.TECHNICIAN)));
+        MockHttpSession reporter=login("inspector","Inspector-Password-2026!"),admin=login("admin2","Admin-Password-2026!"),tech=login("tech1","Tech-Password-2026!");
+        MvcResult created=mvc.perform(post("/api/repairs").session(reporter).with(csrf()).contentType("application/json").content("{\"deviceCode\":\"PUMP-001\",\"description\":\"漏水\"}")).andExpect(status().isCreated()).andReturn();
+        String ticket=com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(),"$.ticketNo");
+        mvc.perform(post("/api/admin/repairs/"+ticket+"/assign").session(admin).with(csrf()).contentType("application/json").content("{\"technician\":\"tech1\",\"version\":0}")).andExpect(status().isOk());
+        mvc.perform(post("/api/repairs/"+ticket+"/accept").session(tech).with(csrf()).contentType("application/json").content("{\"version\":1}")).andExpect(status().isOk());
+        mvc.perform(post("/api/repairs/"+ticket+"/complete").session(tech).with(csrf()).contentType("application/json").content("{\"version\":2,\"cause\":\"磨损\",\"resolution\":\"更换\",\"parts\":\"密封圈\",\"minutes\":30,\"materials\":[{\"kind\":\"PART\",\"name\":\"密封圈\",\"quantity\":2,\"unit\":\"个\"},{\"kind\":\"CONSUMABLE\",\"name\":\"润滑油\",\"quantity\":1,\"unit\":\"瓶\"}]}"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/repairs/"+ticket+"/work").session(reporter)).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].materials.length()").value(2)).andExpect(jsonPath("$[0].materials[0].name").value("密封圈"));
+    }
     private MockHttpSession login(String employeeNo, String password) throws Exception {
         MvcResult result = mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json")
                 .content("{\"enterpriseCode\":\"default\",\"employeeNo\":\"" + employeeNo + "\",\"password\":\"" + password + "\",\"channel\":\"MOBILE\"}"))

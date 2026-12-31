@@ -1,0 +1,11 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { ElMessage } from 'element-plus'
+type Audit={createdAt:string;employeeNo:string;method:string;path:string;responseStatus:number}
+const rows=ref<Audit[]>([]),from=ref(''),to=ref(''),employeeNo=ref(''),path=ref(''),busy=ref(false)
+function params(){const value=new URLSearchParams();if(from.value)value.set('from',from.value);if(to.value)value.set('to',to.value);if(employeeNo.value.trim())value.set('employeeNo',employeeNo.value.trim());if(path.value.trim())value.set('path',path.value.trim());return value}
+async function load(){busy.value=true;try{const response=await fetch(`/api/admin/audit-logs?${params()}`,{credentials:'same-origin'});if(!response.ok)throw new Error(`查询失败 (${response.status})`);rows.value=await response.json()}catch(e){ElMessage.error((e as Error).message)}finally{busy.value=false}}
+async function exportCsv(){try{const response=await fetch(`/api/admin/audit-logs/export?${params()}`,{credentials:'same-origin'});if(!response.ok)throw new Error(`导出失败 (${response.status})`);const url=URL.createObjectURL(await response.blob()),anchor=document.createElement('a');anchor.href=url;anchor.download='smartinspect-audit.csv';anchor.click();URL.revokeObjectURL(url)}catch(e){ElMessage.error((e as Error).message)}}
+</script>
+<template><section class="audit-panel"><h3>操作日志</h3><p class="hint">记录成功的业务写操作；筛选结果最多显示 500 条。</p><div class="item-form"><el-date-picker v-model="from" type="date" value-format="YYYY-MM-DD" placeholder="开始日期" clearable/><el-date-picker v-model="to" type="date" value-format="YYYY-MM-DD" placeholder="结束日期" clearable/><el-input v-model="employeeNo" placeholder="员工工号" clearable/><el-input v-model="path" placeholder="路径包含" clearable/><el-button type="primary" :loading="busy" @click="load">查询</el-button><el-button @click="exportCsv">导出 CSV</el-button></div><div v-for="(row,index) in rows" :key="`${row.createdAt}-${index}`" class="account-row"><div><b>{{row.employeeNo}} · {{row.method}} {{row.path}}</b><small>{{row.createdAt}} · HTTP {{row.responseStatus}}</small></div></div><el-empty v-if="!rows.length" description="没有匹配日志"/></section></template>
+<style scoped>.audit-panel{margin-top:28px;padding:22px;border:1px solid #e3eaf0;border-radius:18px;background:white}.audit-panel h3{margin-top:0}</style>

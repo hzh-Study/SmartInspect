@@ -1,0 +1,2 @@
+ALTER TABLE repair_work ADD COLUMN summary TEXT NOT NULL DEFAULT '';
+ALTER TABLE repair_work ADD COLUMN classification TEXT NOT NULL DEFAULT '';

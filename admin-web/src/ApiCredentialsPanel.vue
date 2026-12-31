@@ -1,0 +1,15 @@
+<script setup lang="ts">
+import { onMounted,ref } from 'vue'
+import { ElMessage,ElMessageBox } from 'element-plus'
+type Credential={id:number;label:string;scopes:string[];createdBy:string;createdAt:string;lastUsedAt:string|null;revokedAt:string|null}
+const items=ref<Credential[]>([]),label=ref(''),scopes=ref<string[]>(['EQUIPMENT_READ']),createdKey=ref(''),busy=ref(false)
+const choices=['EQUIPMENT_READ','INSPECTION_READ','REPAIR_READ','REPORT_READ']
+let csrf=''
+async function call<T>(path:string,body?:unknown,method:'GET'|'POST'|'DELETE'='GET'):Promise<T>{if(!csrf)csrf=(await fetch('/api/auth/csrf',{credentials:'same-origin'}).then(r=>r.json())).token;const r=await fetch(`/api${path}`,{method,credentials:'same-origin',headers:body===undefined?{}:{'Content-Type':'application/json','X-CSRF-TOKEN':csrf},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok){const e=await r.json().catch(()=>null);throw new Error(e?.detail??`请求失败 (${r.status})`)}return r.status===204?undefined as T:r.json() as Promise<T>}
+async function load(){items.value=await call<Credential[]>('/org/api-credentials')}
+async function create(){busy.value=true;try{const result=await call<{apiKey:string}>('/org/api-credentials',{label:label.value,scopes:scopes.value},'POST');createdKey.value=result.apiKey;label.value='';await load();ElMessage.success('凭据已创建；密钥只显示这一次')}catch(e){ElMessage.error((e as Error).message)}finally{busy.value=false}}
+async function revoke(item:Credential){try{await ElMessageBox.confirm(`撤销“${item.label}”？使用该密钥的调用会立即失效。`,'确认撤销');await call(`/org/api-credentials/${item.id}`,undefined,'DELETE');await load()}catch(e){if(e!=='cancel')ElMessage.error((e as Error).message)}}
+onMounted(()=>void load())
+</script>
+<template><section class="api-panel"><h3>企业开放接口凭据</h3><p>创建后仅展示一次密钥。请求使用 Authorization: Bearer，接口目前提供 v1 设备只读数据。</p><el-input v-model="label" placeholder="凭据名称"/><el-select v-model="scopes" multiple placeholder="授权范围"><el-option v-for="scope in choices" :key="scope" :label="scope" :value="scope"/></el-select><el-button type="primary" :loading="busy" :disabled="!label.trim()||!scopes.length" @click="create">创建凭据</el-button><el-alert v-if="createdKey" type="warning" :closable="false" title="请立即复制保存；离开本页后无法再次查看"><code>{{createdKey}}</code></el-alert><div v-for="item in items" :key="item.id" class="api-row"><span><b>{{item.label}}</b><small>{{item.scopes.join('、')}} · 创建于 {{item.createdAt}} · {{item.revokedAt?'已撤销':`最近使用 ${item.lastUsedAt||'尚未使用'}`}}</small></span><el-button v-if="!item.revokedAt" text type="danger" @click="revoke(item)">撤销</el-button></div></section></template>
+<style scoped>.api-panel{margin-top:28px;padding:16px 0;border-top:1px solid #e8eef5}.api-panel>p,.api-row small{display:block;color:#8493a7;font-size:12px}.api-panel>.el-input,.api-panel>.el-select{max-width:320px;margin:0 8px 10px 0}.api-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #e8eef5}.api-row small{margin-top:4px}.api-panel code{display:block;overflow-wrap:anywhere;margin-top:8px}</style>

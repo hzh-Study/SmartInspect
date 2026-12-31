@@ -21,12 +21,14 @@ class AdminAccountController {
     private final PasswordEncoder encoder;
     private final com.smartinspect.planning.InspectionPlanRepository plans; private final com.smartinspect.planning.InspectionTaskRepository tasks; private final com.smartinspect.repairs.RepairOrderRepository repairs; private final AccountAuditRepository audit; private final AdministratorGuardRepository guard; private final com.smartinspect.repairs.RepairHandoverService repairHandover; private final com.smartinspect.catalog.EquipmentRepository equipment;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final com.smartinspect.PlanQuotaService quota;
 
-    AdminAccountController(AppUserRepository users, PasswordEncoder encoder,com.smartinspect.planning.InspectionPlanRepository plans,com.smartinspect.planning.InspectionTaskRepository tasks,com.smartinspect.repairs.RepairOrderRepository repairs,AccountAuditRepository audit,AdministratorGuardRepository guard,com.smartinspect.repairs.RepairHandoverService repairHandover,com.smartinspect.catalog.EquipmentRepository equipment,org.springframework.jdbc.core.JdbcTemplate jdbc) {
+    AdminAccountController(AppUserRepository users, PasswordEncoder encoder,com.smartinspect.planning.InspectionPlanRepository plans,com.smartinspect.planning.InspectionTaskRepository tasks,com.smartinspect.repairs.RepairOrderRepository repairs,AccountAuditRepository audit,AdministratorGuardRepository guard,com.smartinspect.repairs.RepairHandoverService repairHandover,com.smartinspect.catalog.EquipmentRepository equipment,org.springframework.jdbc.core.JdbcTemplate jdbc,com.smartinspect.PlanQuotaService quota) {
         this.users = users;
         this.encoder = encoder;
         this.plans=plans;this.tasks=tasks;this.repairs=repairs;this.audit=audit;this.guard=guard;this.repairHandover=repairHandover;this.equipment=equipment;
         this.jdbc=jdbc;
+        this.quota=quota;
     }
 
     @GetMapping
@@ -39,6 +41,7 @@ class AdminAccountController {
     @ResponseStatus(HttpStatus.CREATED)
     CreatedAccount create(@Valid @RequestBody CreateAccount input,org.springframework.security.core.Authentication actor) {
         String enterprise=(String)actor.getDetails();
+        quota.requireUserCapacity(enterprise);
         if (users.existsByEnterpriseCodeAndEmployeeNo(enterprise,input.employeeNo())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "工号已存在");
         }

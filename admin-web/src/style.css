@@ -20,5 +20,8 @@ body { margin: 0; min-width: 320px; min-height: 100vh; }
 .submit { width: 100%; margin-top: 5px; }
 .hint { margin-top: 18px; color: #94a1b2; font-size: 12px; line-height: 1.7; }
 .logout { margin-top: 22px; }
+.metric-row { display: grid; grid-template-columns: 130px minmax(90px, 1fr) 64px; align-items: center; gap: 12px; margin-top: 10px; }
+.metric-track { height: 10px; overflow: hidden; border-radius: 8px; background: #e8eef5; }
+.metric-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #1686cf, #38bf9a); }
 .form-wrap footer { margin-top: 68px; color: #a6b0bd; font-size: 11px; }
 @media (max-width: 740px) { .page-shell { display: block; } .brand-panel { min-height: 235px; padding: 34px 28px; } .brand-mark { width: 38px; height: 38px; font-size: 19px; } .eyebrow { margin: 20px 0 8px; font-size: 9px; } .brand-panel h1 { font-size: 29px; } .brand-copy { margin: 8px 0 0; font-size: 13px; } .brand-foot { display: none; } .login-panel { padding: 42px 25px; } .form-wrap footer { margin-top: 42px; } }

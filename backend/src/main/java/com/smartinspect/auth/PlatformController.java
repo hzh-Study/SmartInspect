@@ -64,6 +64,14 @@ class PlatformController {
         return java.util.Map.of("code", input.code());
     }
 
+    @GetMapping("/enterprises")
+    List<PlatformEnterpriseView> enterprises(){return this.enterprises.findAll().stream().map(e->new PlatformEnterpriseView(e.getCode(),e.getName(),e.isEnabled(),e.getTrialPlan(),e.getTrialStartedAt(),e.getTrialEndsAt(),e.getTrialDeviceLimit(),e.getTrialUserLimit())).toList();}
+    @PostMapping("/enterprises/{code}/disable") @Transactional
+    PlatformEnterpriseView disable(@PathVariable String code){if("default".equals(code))throw new ResponseStatusException(HttpStatus.CONFLICT,"默认企业不能停用");Enterprise enterprise=this.enterprises.findById(code).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"企业不存在"));enterprise.disable();this.enterprises.flush();return PlatformEnterpriseView.from(enterprise);}
+    @PostMapping("/enterprises/{code}/enable") @Transactional
+    PlatformEnterpriseView enable(@PathVariable String code){Enterprise enterprise=this.enterprises.findById(code).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"企业不存在"));enterprise.enable();this.enterprises.flush();return PlatformEnterpriseView.from(enterprise);}
+    record PlatformEnterpriseView(String code,String name,boolean enabled,String plan,java.time.OffsetDateTime trialStartedAt,java.time.OffsetDateTime trialEndsAt,int deviceLimit,int userLimit){static PlatformEnterpriseView from(Enterprise e){return new PlatformEnterpriseView(e.getCode(),e.getName(),e.isEnabled(),e.getTrialPlan(),e.getTrialStartedAt(),e.getTrialEndsAt(),e.getTrialDeviceLimit(),e.getTrialUserLimit());}}
+
     record PlatformLogin(@NotBlank String username, @NotBlank String password) {}
     record CreateEnterprise(@NotBlank @Size(max=64) String code, @NotBlank @Size(max=120) String name,
             @NotBlank @Size(max=64) String adminEmployeeNo, @NotBlank @Size(max=120) String adminName,
