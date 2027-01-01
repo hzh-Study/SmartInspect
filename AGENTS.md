@@ -2,12 +2,14 @@
 
 ## 项目概述
 
-智巡云 SmartInspect 是园区设备巡检与维修的个人简历项目，处于首版设计阶段。拟采用 Java 和 Spring Boot 构建模块化单体，使用 PostgreSQL 存储业务数据。客户端计划采用 uni-app 微信小程序和 Vue 3 管理端。详见 [产品需求](SmartInspect-PRD.md)。
+智巡云 SmartInspect 是园区设备巡检与维修的个人简历项目，已有稳定业务代码，后端为 Java 21 / Spring Boot 4.2.1 模块化单体，使用 PostgreSQL；客户端包括 uni-app 微信小程序和 Vue 3 管理端。详见 [产品需求](SmartInspect-PRD.md)。
 
 ## 目录导航
 
 - [项目约束](docs/harness/index.md) 收录已确认的规则和检查入口。
-- [知识库](docs/knowledge/index.md) 说明项目目标、技术方案及运行和测试计划。
+- [知识库](docs/knowledge/index.md) 说明项目目标、扫描技术基线及运行和测试计划.[PLACEHOLDER]
+- [业务不变量](docs/harness/invariants/biz.md) 记录已确认业务约束及来源。
+- [架构约束](docs/harness/architecture/index.md) 记录模块化单体、数据源和通信现状。
 - `docs/specs/active/<feature>/` 存放当前需求。Propose 生成 `spec.md` 与 `tasks.md`，Apply 生成 `verify-report.md`。
 - `docs/specs/completed/<feature>/` 存放通过 Archive 门禁的三份工件。
 - [检查与评审](docs/hooks/index.md) 说明写后检查、工作流门禁和代码评审清单。
@@ -53,3 +55,6 @@ Cursor / Antigravity 使用 `/helix-propose <feature> <requirement-or-path> --lo
 - 归档前展示知识修改建议，按用户确认的范围更新。提交和推送遵循当前命令的授权规则。
 
 - Git 提交身份未配置时，自行使用仓库本地身份 SmartInspect Developer <smartinspect-dev@users.noreply.github.com>，无需询问用户；已有身份保持不变。
+
+
+

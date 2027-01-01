@@ -1,429 +1,195 @@
-# 巡检计划与任务 API 文档
+# 计划与任务 API 文档
 
 > 协议：HTTP REST
-> 基础路径：`/api/admin`、`/api/tasks`、`/api/inspections`
-> 入口类：`PlanningController`
-> 鉴权：`/api/admin/**` 需要 `ROLE_ADMIN`；其余接口需要登录并通常按当前用户过滤
+> 信息来源：代码扫描；以下内容来自入口控制器方法映射、签名和入口类定义的 record。
+> 鉴权：项目通过全局 Spring Security 配置控制；方法签名中的 `Authentication` / `Principal` 表示读取当前身份，未出现时此处不推断匿名或鉴权状态。
 
----
+## OpenInspectionApiController.java
 
-## 接口列表
+入口类：`OpenInspectionApiController`；类级路径：`/api/open/v1/inspections`。
 
-| 序号 | 路径 | 方法 | 功能 | 需要鉴权 |
-| :--- | :--- | :--- | :--- | :--- |
-| 1 | /api/admin/plans | GET | 查询巡检计划 | 是（ROLE_ADMIN） |
-| 2 | /api/admin/plans | POST | 创建巡检计划 | 是（ROLE_ADMIN） |
-| 3 | /api/admin/plans/{planId}/preview | GET | 预览计划任务 | 是（ROLE_ADMIN） |
-| 4 | /api/admin/plans/{planId}/publish | POST | 补跑/发布计划任务 | 是（ROLE_ADMIN） |
-| 5 | /api/admin/schedule-failures | GET | 查询调度失败 | 是（ROLE_ADMIN） |
-| 6 | /api/admin/plans/{planId}/retry | POST | 重试调度失败 | 是（ROLE_ADMIN） |
-| 7 | /api/admin/tasks | GET | 查询任务列表 | 是（ROLE_ADMIN） |
-| 8 | /api/admin/plans/{planId}/pause | POST | 暂停计划 | 是（ROLE_ADMIN） |
-| 9 | /api/admin/plans/{planId}/resume | POST | 恢复计划 | 是（ROLE_ADMIN） |
-| 10 | /api/admin/plans/{planId} | PUT | 更新计划 | 是（ROLE_ADMIN） |
-| 11 | /api/admin/tasks/{taskId}/cancel | POST | 取消任务 | 是（ROLE_ADMIN） |
-| 12 | /api/admin/tasks/overdue | GET | 查询全部逾期任务 | 是（ROLE_ADMIN） |
-| 13 | /api/tasks/mine/overdue | GET | 查询我的逾期任务 | 是 |
-| 14 | /api/inspections/preload | GET | 预加载离线巡检数据 | 是 |
-| 15 | /api/tasks/mine | GET | 查询我的任务 | 是 |
+### GET /api/open/v1/inspections
 
----
+源码位置：`backend/src/main/java/com/smartinspect/planning/OpenInspectionApiController.java:12`
 
-## GET /api/admin/plans — 查询巡检计划
+方法签名：`List<TaskView> list()`
 
-**入口**：`PlanningController.listPlans`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：返回全部巡检计划。
+响应类型：`List<TaskView>`。
 
-### 请求参数
+### 本入口类的数据结构
 
-无。
+以下字段为源码 record 组件；未补写源码未提供的语义。
 
-### 响应（`Array<PlanView>`）
+- `record TaskView(long id,String executeDate,String equipmentCode,String equipmentName,String status,String assigneeEmployeeNo)`
 
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| id | Long | 是 | 计划 ID |
-| name | String | 是 | 计划名称 |
-| frequency | String | 是 | 频率：DAILY/WEEKLY |
-| assigneeEmployeeNo | String | 是 | 巡检员工号 |
-| equipmentCount | Integer | 是 | 关联设备数 |
-| active | Boolean | 是 | 是否启用 |
+## PlanningController.java
 
----
+入口类：`PlanningController`；类级路径：`无`。
 
-## POST /api/admin/plans — 创建巡检计划
+### GET /api/admin/plans
 
-**入口**：`PlanningController.create`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：创建每日或每周巡检计划，并绑定启用设备。
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:45`
 
-### 请求参数
+方法签名：`List<PlanView> listPlans()`
 
-**请求体（`CreatePlan`）**
+响应类型：`List<PlanView>`。
 
-| 字段名 | 类型 | 必填 | 校验规则 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| name | String | 是 | @NotBlank | 计划名称 |
-| frequency | String | 是 | @NotBlank | DAILY 或 WEEKLY |
-| weekdays | Array<Integer> | 是 | @NotEmpty，值 1-7 | 每周执行日；WEEKLY 必须至少选择一天 |
-| validFrom | LocalDate | 是 | @NotNull | 生效日期 |
-| validTo | LocalDate | 否 | - | 失效日期，不得早于生效日期 |
-| windowStart | LocalTime | 是 | @NotNull | 巡检窗口开始 |
-| windowEnd | LocalTime | 是 | @NotNull | 巡检窗口结束，须晚于开始 |
-| assigneeEmployeeNo | String | 是 | @NotBlank | 巡检员工号，须启用且有 INSPECTOR 角色 |
-| equipmentIds | Array<Long> | 是 | @NotEmpty | 设备 ID 列表；设备须启用且至少有一个检查项 |
+### POST /api/admin/plans
 
-### 响应（`PlanView`）
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:48`
 
-字段同“查询巡检计划”。
+方法签名：`@ResponseStatus(HttpStatus.CREATED) PlanView create(@Valid @RequestBody CreatePlan input, Authentication actor)`
 
----
+请求体类型：`CreatePlan`（字段见本入口类的数据结构）。
 
-## GET /api/admin/plans/{planId}/preview — 预览计划任务
+### GET /api/admin/plans/{planId}/preview
 
-**入口**：`PlanningController.preview`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：预览未来最多 14 个任务并检测时间冲突。
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:77`
 
-### 请求参数
+方法签名：`Preview preview(@PathVariable Long planId)`
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | planId | Long | 是 | 计划 ID |
+响应类型：`Preview`。
 
-### 响应（`Preview`）
+### POST /api/admin/tasks/extra
 
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| planId | Long | 是 | 计划 ID |
-| nextTasks | Array<PlannedTask> | 是 | 预计生成任务 |
-| taskCount | Integer | 是 | 预计任务数 |
-| conflicts | Array<String> | 是 | 时间冲突描述 |
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:91`
 
-**`PlannedTask` 字段**
+方法签名：`@ResponseStatus(HttpStatus.CREATED) PublishResult extraTask(@Valid @RequestBody ExtraTask input, Authentication actor)`
 
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| executeDate | LocalDate | 是 | 执行日期 |
-| equipmentCode | String | 是 | 设备编号 |
-| assigneeEmployeeNo | String | 是 | 巡检员工号 |
-| windowStart | LocalTime | 是 | 窗口开始 |
-| windowEnd | LocalTime | 是 | 窗口结束 |
+请求体类型：`ExtraTask`（字段见本入口类的数据结构）。
 
----
+### POST /api/admin/plans/{planId}/publish
 
-## POST /api/admin/plans/{planId}/publish — 补跑/发布计划任务
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:101`
 
-**入口**：`PlanningController.publish`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：在指定日期范围内生成缺失任务；失败项写入调度失败记录。
+方法签名：`PublishResult publish(@PathVariable Long planId, @RequestParam(required=false) LocalDate fromDate, @RequestParam(required=false) LocalDate throughDate)`
 
-### 请求参数
+响应类型：`PublishResult`。
+查询/表单参数：见方法签名中的注解、参数名及类型；未注解身份参数不作为客户端字段。
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | planId | Long | 是 | 计划 ID |
-| Query | fromDate | LocalDate | 否 | 起始日期；缺省从今天或计划生效日开始 |
-| Query | throughDate | LocalDate | 否 | 截止日期；缺省为起始日后 13 天 |
+### GET /api/admin/schedule-failures
 
-### 响应（`PublishResult`）
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:124`
 
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| planId | Long | 是 | 计划 ID |
-| created | Integer | 是 | 新建任务数 |
-| failures | Array<String> | 是 | 失败原因列表 |
+方法签名：`List<FailureView> listFailures()`
 
----
+响应类型：`List<FailureView>`。
 
-## GET /api/admin/schedule-failures — 查询调度失败
+### POST /api/admin/plans/{planId}/retry
 
-**入口**：`PlanningController.listFailures`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：返回未解决的调度失败。
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:127`
 
-### 请求参数
+方法签名：`RetryResult retry(@PathVariable Long planId,@RequestParam LocalDate date)`
 
-无。
+响应类型：`RetryResult`。
+查询/表单参数：见方法签名中的注解、参数名及类型；未注解身份参数不作为客户端字段。
 
-### 响应（`Array<FailureView>`）
+### GET /api/admin/tasks
 
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| id | Long | 是 | 失败记录 ID |
-| planId | Long | 是 | 计划 ID |
-| executeDate | LocalDate | 是 | 执行日期 |
-| equipmentCode | String | 是 | 设备编号 |
-| reason | String | 是 | 失败原因 |
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:142`
 
----
+方法签名：`List<TaskView> listTasks(@RequestParam(required=false) LocalDate date,@RequestParam(required=false) String employeeNo,@RequestParam(required=false) String location,@RequestParam(required=false) String status)`
 
-## POST /api/admin/plans/{planId}/retry — 重试调度失败
+响应类型：`List<TaskView>`。
+查询/表单参数：见方法签名中的注解、参数名及类型；未注解身份参数不作为客户端字段。
 
-**入口**：`PlanningController.retry`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：按日期重试未解决的调度失败。
+### POST /api/admin/plans/{planId}/pause
 
-### 请求参数
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:152`
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | planId | Long | 是 | 计划 ID |
-| Query | date | LocalDate | 是 | 调度日期 |
+方法签名：`PlanView pause(@PathVariable Long planId)`
 
-### 响应（`RetryResult`）
+响应类型：`PlanView`。
 
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| planId | Long | 是 | 计划 ID |
-| date | LocalDate | 是 | 重试日期 |
-| created | Integer | 是 | 新建任务数 |
-| unresolvedFailures | Array<FailureView> | 是 | 仍未解决的失败，字段同“查询调度失败” |
+### POST /api/admin/plans/{planId}/resume
 
----
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:154`
 
-## GET /api/admin/tasks — 查询任务列表
+方法签名：`PlanView resume(@PathVariable Long planId)`
 
-**入口**：`PlanningController.listTasks`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：按日期、巡检员、位置和状态筛选任务。
+响应类型：`PlanView`。
 
-### 请求参数
+### PUT /api/admin/plans/{planId}
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Query | date | LocalDate | 否 | 执行日期 |
-| Query | employeeNo | String | 否 | 巡检员工号 |
-| Query | location | String | 否 | 位置名称包含关键字 |
-| Query | status | String | 否 | 任务状态 |
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:157`
 
-### 响应（`Array<TaskView>`）
+方法签名：`PlanView update(@PathVariable Long planId,@Valid @RequestBody UpdatePlan input)`
 
-见“任务视图字段”。
----
+请求体类型：`UpdatePlan`（字段见本入口类的数据结构）。
+响应类型：`PlanView`。
 
-## POST /api/admin/plans/{planId}/pause — 暂停计划
+### POST /api/admin/tasks/{taskId}/cancel
 
-**入口**：`PlanningController.pause`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：将计划设为非活跃。
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:171`
 
-### 请求参数
+方法签名：`TaskView cancel(@PathVariable Long taskId,@Valid @RequestBody CancelTask input,Authentication authentication)`
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | planId | Long | 是 | 计划 ID |
+请求体类型：`CancelTask`（字段见本入口类的数据结构）。
+响应类型：`TaskView`。
 
-### 响应（`PlanView`）
+### POST /api/admin/tasks/{taskId}/transfer
 
-字段同“查询巡检计划”。
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:180`
 
----
+方法签名：`TaskView transfer(@PathVariable Long taskId, @Valid @RequestBody TransferTask input, Authentication actor)`
 
-## POST /api/admin/plans/{planId}/resume — 恢复计划
+请求体类型：`TransferTask`（字段见本入口类的数据结构）。
+响应类型：`TaskView`。
 
-**入口**：`PlanningController.resume`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：将计划恢复为活跃。
+### GET /api/admin/tasks/overdue
 
-### 请求参数
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:213`
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | planId | Long | 是 | 计划 ID |
+方法签名：`List<TaskView> overdueForAdmin(@RequestParam(defaultValue="false") boolean escalated)`
 
-### 响应（`PlanView`）
+响应类型：`List<TaskView>`。
+查询/表单参数：见方法签名中的注解、参数名及类型；未注解身份参数不作为客户端字段。
 
-字段同“查询巡检计划”。
+### GET /api/tasks/mine/overdue
 
----
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:216`
 
-## PUT /api/admin/plans/{planId} — 更新计划
+方法签名：`List<TaskView> overdueMine(Authentication authentication)`
 
-**入口**：`PlanningController.update`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：更新计划的基础字段；未提供的字段由 record 默认保持为 null，源码将 null 传入实体更新方法。
+响应类型：`List<TaskView>`。
 
-### 请求参数
+### GET /api/inspections/preload
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | planId | Long | 是 | 计划 ID |
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:219`
 
-**请求体（`UpdatePlan`）**
+方法签名：`PreloadView preload(@RequestParam(required=false) LocalDate date, Authentication authentication)`
 
-| 字段名 | 类型 | 必填 | 校验规则 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| name | String | 否 | - | 新计划名称 |
-| frequency | String | 否 | - | DAILY 或 WEEKLY |
-| weekdays | Array<Integer> | 否 | - | 每周执行日，值 1-7，非空 |
-| validFrom | LocalDate | 否 | - | 生效日期 |
-| validTo | LocalDate | 否 | - | 失效日期 |
-| windowStart | LocalTime | 否 | - | 窗口开始 |
-| windowEnd | LocalTime | 否 | - | 窗口结束 |
-| assigneeEmployeeNo | String | 否 | - | 新巡检员工号，须启用且有 INSPECTOR 角色 |
+响应类型：`PreloadView`。
+查询/表单参数：见方法签名中的注解、参数名及类型；未注解身份参数不作为客户端字段。
 
-### 响应（`PlanView`）
+### GET /api/tasks/mine
 
-字段同“查询巡检计划”。
+源码位置：`backend/src/main/java/com/smartinspect/planning/PlanningController.java:240`
 
----
+方法签名：`List<TaskView> mine(@RequestParam(required=false) LocalDate date, Authentication authentication)`
 
-## POST /api/admin/tasks/{taskId}/cancel — 取消任务
+响应类型：`List<TaskView>`。
+查询/表单参数：见方法签名中的注解、参数名及类型；未注解身份参数不作为客户端字段。
 
-**入口**：`PlanningController.cancel`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：取消尚未开始且未超过截止时间的 PENDING 任务。
+### 本入口类的数据结构
 
-### 请求参数
+以下字段为源码 record 组件；未补写源码未提供的语义。
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | taskId | Long | 是 | 任务 ID |
+- `record CreatePlan(@NotBlank String name,@NotBlank String frequency,@NotEmpty Set<Integer> weekdays,Integer interval,@NotNull LocalDate validFrom,LocalDate validTo,@NotNull LocalTime windowStart,@NotNull LocalTime windowEnd,@NotBlank String assigneeEmployeeNo,@NotEmpty Set<Long> equipmentIds)`
+- `record CancelTask(@NotBlank @Size(max=500) String reason)`
+- `record TransferTask(@NotBlank String employeeNo,@NotBlank @Size(max=500) String reason)`
+- `record ExtraTask(@NotBlank String name,@NotNull LocalDate date,@NotNull LocalTime windowStart,@NotNull LocalTime windowEnd,@NotBlank String assigneeEmployeeNo,@NotEmpty Set<Long> equipmentIds)`
+- `record UpdatePlan(String name,String frequency,Set<Integer> weekdays,Integer interval,LocalDate validFrom,LocalDate validTo,LocalTime windowStart,LocalTime windowEnd,String assigneeEmployeeNo)`
+- `record PlanView(Long id,String name,String frequency,int interval,String assigneeEmployeeNo,int equipmentCount,boolean active)`
+- `record PlannedTask(LocalDate executeDate,String equipmentCode,String assigneeEmployeeNo,LocalTime windowStart,LocalTime windowEnd)`
+- `record Preview(Long planId,List<PlannedTask> nextTasks,int taskCount,List<String> conflicts)`
+- `record PublishResult(Long planId,int created,List<String> failures)`
+- `record RetryResult(Long planId,LocalDate date,int created,List<FailureView> unresolvedFailures)`
+- `record FailureView(Long id,Long planId,LocalDate executeDate,String equipmentCode,String reason)`
+- `record TaskView(Long id,LocalDate executeDate,LocalTime windowStart,LocalTime windowEnd,String assigneeEmployeeNo,String equipmentCode,String equipmentName,String category,String location,String status,boolean systemDelayed,boolean overdue,boolean wasMissed,boolean lateSubmission,String lateReason,String canceledReason,String canceledBy,List<TaskItemView> items)`
+- `record TaskItemView(Long id,String name,String standard,int sortOrder)`
+- `record PreloadItem(String name,String standard,int sortOrder)`
+- `record PreloadDevice(String code,String name,String category,String location,String status,String repairStatus,List<PreloadItem> inspectionItems)`
+- `record PreloadRepair(String ticketNo,String deviceCode,String description,String status)`
+- `record PreloadView(List<TaskView> tasks,List<PreloadDevice> devices,List<PreloadRepair> repairs,java.time.OffsetDateTime fetchedAt)`
 
-**请求体（`CancelTask`）**
-
-| 字段名 | 类型 | 必填 | 校验规则 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| reason | String | 是 | @NotBlank，最大 500 | 取消原因 |
-
-### 响应（`TaskView`）
-
-见“任务视图字段”。
-
----
-
-## GET /api/admin/tasks/overdue — 查询全部逾期任务
-
-**入口**：`PlanningController.overdueForAdmin`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：返回当前已逾期的全部任务。
-
-### 请求参数
-
-无。
-
-### 响应（`Array<TaskView>`）
-
-见“任务视图字段”。
-
----
-
-## GET /api/tasks/mine/overdue — 查询我的逾期任务
-
-**入口**：`PlanningController.overdueMine`
-**鉴权**：需要登录
-**描述**：返回当前登录巡检员的逾期任务。
-
-### 请求参数
-
-无。
-
-### 响应（`Array<TaskView>`）
-
-见“任务视图字段”。
-
----
-
-## GET /api/inspections/preload — 预加载离线巡检数据
-
-**入口**：`PlanningController.preload`
-**鉴权**：需要登录
-**描述**：按日期返回当前用户任务、关联设备、检查项和未结工单，供离线预加载。
-
-### 请求参数
-
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Query | date | LocalDate | 否 | 目标日期；缺省为当前业务日期 |
-
-### 响应（`PreloadView`）
-
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| tasks | Array<TaskView> | 是 | 当日任务及我的逾期任务 |
-| devices | Array<PreloadDevice> | 是 | 关联设备 |
-| repairs | Array<PreloadRepair> | 是 | 关联设备的未结工单 |
-| fetchedAt | OffsetDateTime | 是 | 数据获取时间 |
-
-**`PreloadDevice` 字段**
-
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| code | String | 是 | 设备编号 |
-| name | String | 是 | 设备名称 |
-| category | String | 是 | 分类名称 |
-| location | String | 是 | 位置名称 |
-| status | String | 是 | 设备状态 |
-| repairStatus | String | 是 | 维修状态 |
-| inspectionItems | Array<PreloadItem> | 是 | 检查项 |
-
-**`PreloadItem` 字段**
-
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| name | String | 是 | 检查项名称 |
-| standard | String | 是 | 检查标准 |
-| sortOrder | Integer | 是 | 排序号 |
-
-**`PreloadRepair` 字段**
-
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| ticketNo | String | 是 | 工单号 |
-| deviceCode | String | 是 | 设备编号 |
-| description | String | 是 | 故障描述 |
-| status | String | 是 | 工单状态 |
-
----
-
-## GET /api/tasks/mine — 查询我的任务
-
-**入口**：`PlanningController.mine`
-**鉴权**：需要登录
-**描述**：查询当前登录用户在指定日期的巡检任务。
-
-### 请求参数
-
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Query | date | LocalDate | 否 | 执行日期；缺省为当前业务日期 |
-
-### 响应（`Array<TaskView>`）
-
-见“任务视图字段”。
-
----
-
-## 任务视图字段（`TaskView`）
-
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| id | Long | 是 | 任务 ID |
-| executeDate | LocalDate | 是 | 执行日期 |
-| windowStart | LocalTime | 是 | 窗口开始 |
-| windowEnd | LocalTime | 是 | 窗口结束 |
-| assigneeEmployeeNo | String | 是 | 巡检员工号 |
-| equipmentCode | String | 是 | 设备编号 |
-| equipmentName | String | 是 | 设备名称 |
-| category | String | 是 | 分类名称 |
-| location | String | 是 | 位置名称 |
-| status | String | 是 | 任务状态 |
-| systemDelayed | Boolean | 是 | 是否系统延迟 |
-| overdue | Boolean | 是 | 是否逾期 |
-| wasMissed | Boolean | 是 | 是否漏检 |
-| lateSubmission | Boolean | 是 | 是否逾期提交 |
-| lateReason | String | 否 | 逾期提交原因 |
-| canceledReason | String | 否 | 取消原因 |
-| canceledBy | String | 否 | 取消人工号 |
-| items | Array<TaskItemView> | 是 | 任务检查项快照 |
-
-**`TaskItemView` 字段**
-
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| id | Long | 是 | 快照 ID |
-| name | String | 是 | 检查项名称 |
-| standard | String | 是 | 检查标准 |
-| sortOrder | Integer | 是 | 排序号 |

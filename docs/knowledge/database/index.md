@@ -1,426 +1,134 @@
 # 数据模型清单
 
-> 生成时间：2026-12-27
-> 数据表总数：24 张
-> 数据源：PostgreSQL（`spring.datasource`，Flyway 迁移启用）
+> 生成时间：2027-01-01  
+> 数据表总数：47 张  
+> 数据源：PostgreSQL（`spring.datasource.url`），Flyway SQL migrations 为当前 schema 权威来源；Hibernate `ddl-auto=validate`。本清单合并 V1–V79 的建表与后续变更，列出的字段为核心字段，完整字段类型、默认值、约束及历史变更以对应迁移文件为准。
+
+## 持久化证据
+
+- `backend/src/main/resources/application.properties` 配置 PostgreSQL JDBC URL、用户名和密码。
+- `backend/pom.xml` 声明 Spring Data JPA、Spring Boot Flyway 和 PostgreSQL JDBC 驱动依赖。
+- `backend/src/main/resources/db/migration/` 含 V1–V79 Flyway SQL；存在明确的 `CREATE TABLE`、`ALTER TABLE`、索引、外键及 RLS 语句。
+- Java 持久化由 Spring Data Repository/JPA 与 `JdbcTemplate` 混用；迁移 SQL 是字段清单的主要证据。
 
 ## 1. 表清单总览
 
-| 序号 | 表名 | 中文名称 | 核心字段 | 分库分表 | 数据源 | 所属模块 |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | app_user | 应用用户表 | id, employee_no, name, enabled | 无 | default（PostgreSQL） | 用户与权限 |
-| 2 | app_user_role | 用户角色关联表 | user_id, role | 无 | default（PostgreSQL） | 用户与权限 |
-| 3 | administrator_guard | 管理员保护锁表 | id | 无 | default（PostgreSQL） | 用户与权限 |
-| 4 | account_audit | 账号审计表 | id, employee_no, actor, action | 无 | default（PostgreSQL） | 用户与权限 |
-| 5 | facility_location | 设施位置表 | id, name, parent_id | 无 | default（PostgreSQL） | 设备目录 |
-| 6 | device_category | 设备分类表 | id, name | 无 | default（PostgreSQL） | 设备目录 |
-| 7 | equipment | 设备表 | id, code, category_id, location_id, status, repair_status | 无 | default（PostgreSQL） | 设备目录 |
-| 8 | inspection_item | 巡检项目表 | id, equipment_id, name, standard, sort_order | 无 | default（PostgreSQL） | 设备目录 |
-| 9 | inspection_plan | 巡检计划表 | id, name, frequency, weekdays, assignee_employee_no, active | 无 | default（PostgreSQL） | 巡检计划 |
-| 10 | plan_equipment | 计划设备关联表 | id, plan_id, equipment_id | 无 | default（PostgreSQL） | 巡检计划 |
-| 11 | inspection_task | 巡检任务表 | id, plan_id, equipment_id, execute_date, status | 无 | default（PostgreSQL） | 巡检计划 |
-| 12 | task_item_snapshot | 任务项目快照表 | id, task_id, name, standard, sort_order | 无 | default（PostgreSQL） | 巡检计划 |
-| 13 | schedule_failure | 计划生成失败表 | id, plan_id, equipment_id, execute_date, reason, resolved | 无 | default（PostgreSQL） | 巡检计划 |
-| 14 | inspection_submission | 巡检提交表 | id, task_id, employee_no, submitted_at, verification_method | 无 | default（PostgreSQL） | 巡检提交 |
-| 15 | inspection_submission_item | 巡检提交项表 | id, submission_id, outcome, decision, repair_ticket_no | 无 | default（PostgreSQL） | 巡检提交 |
-| 16 | inspection_submission_photo | 巡检提交照片表 | id, task_id, submission_id, upload_id, object_key | 无 | default（PostgreSQL） | 巡检提交 |
-| 17 | inspection_followup | 巡检异常跟进表 | id, item_id, decision, repair_ticket_no | 无 | default（PostgreSQL） | 巡检提交 |
-| 18 | repair_order | 维修工单表 | id, ticket_no, equipment_id, status, technician_employee_no, version | 无 | default（PostgreSQL） | 维修管理 |
-| 19 | repair_follower | 工单关注人表 | repair_id, employee_no | 无 | default（PostgreSQL） | 维修管理 |
-| 20 | repair_update | 工单进展表 | id, repair_id, employee_no, description | 无 | default（PostgreSQL） | 维修管理 |
-| 21 | repair_event | 工单事件表 | id, repair_id, event_type, detail | 无 | default（PostgreSQL） | 维修管理 |
-| 22 | repair_work | 维修作业表 | id, repair_id, technician, cause, resolution, minutes | 无 | default（PostgreSQL） | 维修管理 |
-| 23 | repair_work_photo | 维修作业照片表 | work_id, object_key | 无 | default（PostgreSQL） | 维修管理 |
-| 24 | staged_work_photo | 暂存维修照片表 | id, repair_id, employee_no, upload_id, object_key, used | 无 | default（PostgreSQL） | 维修管理 |
+| 序号 | 表名 | 业务模块 | 核心字段 / 关键关系 |
+|---:|---|---|---|
+| 1 | `app_user` | 账号与组织 | id, enterprise_code, employee_no, name, role, enabled, department_id, wechat_openid |
+| 2 | `app_user_role` | 账号与组织 | user_id → app_user.id, role |
+| 3 | `enterprise` | 账号与组织 | code, name, enabled, trial_plan, trial_ends_at, ai_monthly_limit |
+| 4 | `department` | 账号与组织 | id, enterprise_code → enterprise.code, parent_id |
+| 5 | `custom_role` | 账号与组织 | id, enterprise_code, name |
+| 6 | `custom_role_permission` | 账号与组织 | role_id → custom_role.id, permission |
+| 7 | `custom_role_department` | 账号与组织 | role_id → custom_role.id, department_id → department.id |
+| 8 | `custom_role_location` | 账号与组织 | role_id → custom_role.id, location_id → facility_location.id |
+| 9 | `app_user_custom_role` | 账号与组织 | user_id → app_user.id, role_id → custom_role.id |
+| 10 | `administrator_guard` | 账号与组织 | id |
+| 11 | `account_audit` | 账号与组织 | id, employee_no, actor, action, created_at |
+| 12 | `enterprise_api_credential` | 集成与审计 | id, enterprise_code, secret_sha256, scopes, revoked_at |
+| 13 | `operation_audit` | 集成与审计 | id, enterprise_code, employee_no, request_path, response_status |
+| 14 | `facility_location` | 设备台账 | id, name, parent_id → facility_location.id |
+| 15 | `facility_location_path` | 设备台账 | enterprise_code → enterprise.code, ancestor_id, descendant_id |
+| 16 | `device_category` | 设备台账 | id, name, enterprise_code |
+| 17 | `equipment` | 设备台账 | id, enterprise_code, code, category_id, location_id, owner_employee_no, status, repair_status |
+| 18 | `inspection_item` | 设备台账 | id, equipment_id → equipment.id, name, standard, sort_order |
+| 19 | `equipment_status_event` | 设备台账 | id, equipment_id → equipment.id, previous_status, new_status, actor_employee_no |
+| 20 | `equipment_attachment` | 设备台账 | id, equipment_id → equipment.id, kind, object_key, uploaded_by |
+| 21 | `knowledge_article` | 设备台账 | id, enterprise_code, category_id → device_category.id, article_type, title, active |
+| 22 | `inspection_plan` | 巡检计划 | id, name, frequency, recurrence_interval, valid_from, assignee_employee_no |
+| 23 | `plan_equipment` | 巡检计划 | id, plan_id → inspection_plan.id, equipment_id → equipment.id |
+| 24 | `inspection_task` | 巡检计划 | id, plan_id → inspection_plan.id, equipment_id → equipment.id, execute_date, status |
+| 25 | `task_item_snapshot` | 巡检计划 | id, task_id → inspection_task.id, name, standard, sort_order |
+| 26 | `schedule_failure` | 巡检计划 | id, plan_id → inspection_plan.id, equipment_id → equipment.id, execute_date, resolved |
+| 27 | `inspection_task_transfer` | 巡检计划 | id, task_id → inspection_task.id, previous_employee_no, new_employee_no, transferred_at |
+| 28 | `inspection_submission` | 巡检记录 | id, task_id → inspection_task.id (unique), employee_no, submitted_at, client_submission_id |
+| 29 | `inspection_submission_item` | 巡检记录 | id, submission_id → inspection_submission.id, task_item_snapshot_id, outcome, decision, repair_ticket_no |
+| 30 | `inspection_submission_photo` | 巡检记录 | id, task_id → inspection_task.id, submission_id → inspection_submission.id, upload_id, object_key, used |
+| 31 | `inspection_followup` | 巡检记录 | id, item_id → inspection_submission_item.id (unique), decision, repair_ticket_no |
+| 32 | `repair_order` | 维修工单 | id, ticket_no, equipment_id → equipment.id, reporter_employee_no, technician_employee_no, status, priority |
+| 33 | `repair_follower` | 维修工单 | repair_id → repair_order.id, employee_no |
+| 34 | `repair_update` | 维修工单 | id, repair_id → repair_order.id, employee_no, description |
+| 35 | `repair_event` | 维修工单 | id, repair_id → repair_order.id, employee_no, event_type, detail |
+| 36 | `repair_work` | 维修工单 | id, repair_id → repair_order.id, technician, cause, resolution, minutes, summary, classification |
+| 37 | `repair_work_photo` | 维修工单 | work_id → repair_work.id, object_key |
+| 38 | `repair_work_material` | 维修工单 | work_id → repair_work.id, material_order, kind, name, quantity |
+| 39 | `staged_work_photo` | 维修工单 | id, repair_id → repair_order.id, upload_id, content_sha256, object_key, used |
+| 40 | `message_subscription` | 通知与集成 | id, enterprise_code, employee_no, event_type, consented |
+| 41 | `notification_outbox` | 通知与集成 | id, enterprise_code, employee_no, event_type, ticket_no, delivery_state |
+| 42 | `webhook_subscription` | 通知与集成 | id, enterprise_code, provider, delivery_url, event_types, active |
+| 43 | `webhook_delivery` | 通知与集成 | id, subscription_id → webhook_subscription.id, event_type, payload, status, attempts |
+| 44 | `subscription_plan` | 订阅计费 | plan_code, device_limit, user_limit, ai_monthly_limit |
+| 45 | `ai_usage_event` | 订阅计费 | id, enterprise_code, employee_no, feature, request_id, units |
+| 46 | `billing_invoice` | 订阅计费 | id, enterprise_code, billing_month, plan_code → subscription_plan.plan_code, status |
+| 47 | `ai_vision_submission` | AI 视觉 | id, enterprise_code, employee_no, request_id, object_key, review_state |
 
 ## 2. 表字段详情
 
-### 2.1 app_user（应用用户表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| employee_no | varchar(64) | 否 | - | 员工编号，唯一登录标识 | - |
-| name | varchar(120) | 否 | - | 用户姓名 | - |
-| password_hash | varchar(100) | 否 | - | 密码哈希 | - |
-| enabled | boolean | 否 | true | 是否启用 | true:启用、false:停用 |
-| must_change_password | boolean | 否 | true | 是否需修改密码 | true:需修改、false:已修改 |
-
-**索引**
-
-| 索引名 | 类型 | 字段 | 说明 |
-| :--- | :--- | :--- | :--- |
-| app_user_employee_no_key | 唯一索引 | employee_no | 员工编号唯一 |
-
-### 2.2 app_user_role（用户角色关联表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| user_id | bigint | 否 | - | 用户ID，外键至 app_user.id | - |
-| role | varchar(20) | 否 | - | 用户角色 | ADMIN:管理员、EMPLOYEE:员工、INSPECTOR:巡检员、TECHNICIAN:维修工 |
-
-**索引**
-
-| 索引名 | 类型 | 字段 | 说明 |
-| :--- | :--- | :--- | :--- |
-| app_user_role_pkey | 主键 | user_id, role | 复合主键 |
-
-### 2.3 administrator_guard（管理员保护锁表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | integer | 否 | - | 固定锁标识，初始化为 1 | - |
-
-**索引**
-
-| 索引名 | 类型 | 字段 | 说明 |
-| :--- | :--- | :--- | :--- |
-| administrator_guard_pkey | 主键 | id | 单行锁主键 |
-
-### 2.4 account_audit（账号审计表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| employee_no | varchar(64) | 否 | - | 被操作账号 | - |
-| actor | varchar(64) | 否 | - | 操作者账号 | - |
-| action | varchar(40) | 否 | - | 操作类型 | HANDOVER:交接、DISABLE:停用、ROLES:调整角色 |
-| reason | varchar(1000) | 否 | - | 操作原因 | - |
-| created_at | timestamptz | 否 | - | 创建时间 | - |
-
-**索引**：无显式二级索引。
-
-### 2.5 facility_location（设施位置表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| name | varchar(120) | 否 | - | 位置名称 | - |
-| parent_id | bigint | 是 | - | 上级位置ID，自关联 | - |
-
-**索引**：无显式二级索引。
-
-### 2.6 device_category（设备分类表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| name | varchar(100) | 否 | - | 分类名称，唯一 | - |
-
-**索引**
-
-| 索引名 | 类型 | 字段 | 说明 |
-| :--- | :--- | :--- | :--- |
-| device_category_name_key | 唯一索引 | name | 分类名称唯一 |
-
-### 2.7 equipment（设备表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| code | varchar(64) | 否 | - | 设备编码，唯一 | - |
-| name | varchar(160) | 否 | - | 设备名称 | - |
-| category_id | bigint | 否 | - | 分类ID，外键至 device_category.id | - |
-| location_id | bigint | 否 | - | 位置ID，外键至 facility_location.id | - |
-| status | varchar(20) | 否 | ENABLED | 设备状态 | ENABLED:启用、DISABLED:停用、ARCHIVED:归档 |
-| repair_status | varchar(20) | 否 | NORMAL | 维修状态 | NORMAL:正常、FAULT:故障、REPAIRING:维修中、DISABLED:设备停用 |
-| owner_employee_no | varchar(64) | 是 | - | 责任人员工编号 | - |
-
-**索引**
-
-| 索引名 | 类型 | 字段 | 说明 |
-| :--- | :--- | :--- | :--- |
-| equipment_code_key | 唯一索引 | code | 设备编码唯一 |
-
-### 2.8 inspection_item（巡检项目表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| equipment_id | bigint | 否 | - | 设备ID，外键至 equipment.id | - |
-| name | varchar(160) | 否 | - | 检查项名称 | - |
-| standard | varchar(500) | 否 | - | 检查标准 | - |
-| sort_order | integer | 否 | 0 | 排序号 | - |
-
-**索引**
-
-| 索引名 | 类型 | 字段 | 说明 |
-| :--- | :--- | :--- | :--- |
-| ix_inspection_item_equipment_order | 普通索引 | equipment_id, sort_order | 按设备读取检查项顺序 |
-
-### 2.9 inspection_plan（巡检计划表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| name | varchar(120) | 否 | - | 计划名称 | - |
-| frequency | varchar(10) | 否 | - | 执行频率 | DAILY:每日、WEEKLY:每周 |
-| weekdays | varchar(20) | 否 | - | 每周执行日，ISO 星期值 1-7 | - |
-| valid_from | date | 否 | - | 生效日期 | - |
-| valid_to | date | 是 | - | 失效日期 | - |
-| window_start | time | 否 | - | 执行窗口开始 | - |
-| window_end | time | 否 | - | 执行窗口结束 | - |
-| assignee_employee_no | varchar(64) | 否 | - | 负责人工号 | - |
-| active | boolean | 否 | true | 是否启用 | true:启用、false:停用 |
-
-**索引**：无显式二级索引。
-
-### 2.10 plan_equipment（计划设备关联表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| plan_id | bigint | 否 | - | 计划ID，外键至 inspection_plan.id | - |
-| equipment_id | bigint | 否 | - | 设备ID，外键至 equipment.id | - |
-
-**索引**
-
-| 索引名 | 类型 | 字段 | 说明 |
-| :--- | :--- | :--- | :--- |
-| uk_plan_equipment | 唯一索引 | plan_id, equipment_id | 同一计划中设备不重复 |
-
-### 2.11 inspection_task（巡检任务表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| plan_id | bigint | 否 | - | 计划ID，外键至 inspection_plan.id | - |
-| equipment_id | bigint | 否 | - | 设备ID，外键至 equipment.id | - |
-| execute_date | date | 否 | - | 执行日期 | - |
-| window_start | time | 否 | - | 执行窗口开始 | - |
-| window_end | time | 否 | - | 执行窗口结束 | - |
-| assignee_employee_no | varchar(64) | 否 | - | 执行人工号 | - |
-| status | varchar(20) | 否 | PENDING | 任务状态 | PENDING:待执行、SYSTEM_DELAY:系统延迟、COMPLETED:已完成、CANCELLED:已取消 |
-| system_delayed | boolean | 否 | false | 是否发生系统延迟 | true:是、false:否 |
-| canceled_reason | varchar(500) | 是 | - | 取消原因 | - |
-| canceled_by | varchar(64) | 是 | - | 取消操作人工号 | - |
-| canceled_at | timestamptz | 是 | - | 取消时间 | - |
-| completed_at | timestamptz | 是 | - | 完成时间 | - |
-| was_missed | boolean | 否 | false | 是否漏检 | true:漏检、false:未漏检 |
-| late_submission | boolean | 否 | false | 是否迟交 | true:迟交、false:未迟交 |
-| late_reason | varchar(500) | 是 | - | 迟交原因 | - |
-
-**索引**
-
-| 索引名 | 类型 | 字段 | 说明 |
-| :--- | :--- | :--- | :--- |
-| uk_task_plan_equipment_day | 唯一索引 | plan_id, equipment_id, execute_date | 同计划同设备同日唯一 |
-| ix_inspection_task_assignee_date | 普通索引 | assignee_employee_no, execute_date | 按执行人和日期查询 |
-
-### 2.12 task_item_snapshot（任务项目快照表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| task_id | bigint | 否 | - | 任务ID，外键至 inspection_task.id | - |
-| name | varchar(160) | 否 | - | 项目名称快照 | - |
-| standard | varchar(500) | 否 | - | 检查标准快照 | - |
-| sort_order | integer | 否 | - | 排序号快照 | - |
-
-**索引**：无显式二级索引。
-
-### 2.13 schedule_failure（计划生成失败表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| plan_id | bigint | 否 | - | 计划ID，外键至 inspection_plan.id | - |
-| equipment_id | bigint | 否 | - | 设备ID，外键至 equipment.id | - |
-| execute_date | date | 否 | - | 预期执行日期 | - |
-| reason | varchar(500) | 否 | - | 失败原因 | - |
-| resolved | boolean | 否 | false | 是否已处理 | true:已处理、false:未处理 |
-| created_at | timestamptz | 否 | CURRENT_TIMESTAMP | 创建时间 | - |
-
-**索引**：无显式二级索引。
-
-### 2.14 inspection_submission（巡检提交表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| task_id | bigint | 否 | - | 任务ID，唯一外键至 inspection_task.id | - |
-| employee_no | varchar(64) | 否 | - | 提交人工号 | - |
-| submitted_at | timestamptz | 否 | - | 提交时间 | - |
-| verification_method | varchar(10) | 是 | - | 设备核对方式 | SCAN:扫码、MANUAL:手工输入 |
-| manual_reason | varchar(500) | 是 | - | 手工输入原因 | - |
-| client_submission_id | varchar(100) | 是 | - | 客户端幂等提交标识 | - |
-
-**索引**
-
-| 索引名 | 类型 | 字段 | 说明 |
-| :--- | :--- | :--- | :--- |
-| inspection_submission_task_id_key | 唯一索引 | task_id | 一个任务一次正式提交 |
-| ix_inspection_submission_employee_time | 普通索引 | employee_no, submitted_at DESC | 按员工查询提交历史 |
-| ux_inspection_submission_idem | 部分唯一索引 | employee_no, client_submission_id | 客户端提交标识非空时幂等去重 |
-
-### 2.15 inspection_submission_item（巡检提交项表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| submission_id | bigint | 否 | - | 提交ID，外键至 inspection_submission.id | - |
-| task_item_snapshot_id | bigint | 否 | - | 任务项目快照ID，外键至 task_item_snapshot.id | - |
-| name | varchar(160) | 否 | - | 项目名称 | - |
-| standard | varchar(500) | 否 | - | 检查标准 | - |
-| outcome | varchar(20) | 否 | - | 检查结果 | NORMAL:正常、ABNORMAL:异常 |
-| description | varchar(1000) | 是 | - | 结果描述，异常时必填 | - |
-| decision | varchar(20) | 是 | - | 异常处置 | DEFER:暂不报修、REPORT:报修、LINK:关联已有工单 |
-| decision_reason | varchar(1000) | 是 | - | 暂不报修原因 | - |
-| repair_ticket_no | varchar(40) | 是 | - | 关联或新建的维修单号 | - |
-
-**索引**：无显式二级索引。
-
-### 2.16 inspection_submission_photo（巡检提交照片表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| task_id | bigint | 否 | - | 任务ID，外键至 inspection_task.id | - |
-| submission_id | bigint | 是 | - | 正式提交ID，外键至 inspection_submission.id | - |
-| employee_no | varchar(64) | 否 | - | 上传人工号 | - |
-| upload_id | varchar(100) | 否 | - | 客户端上传标识 | - |
-| content_sha256 | varchar(64) | 否 | - | 图片内容哈希 | - |
-| object_key | varchar(500) | 否 | - | 对象存储键 | - |
-| used | boolean | 否 | false | 是否已用于正式提交 | true:已使用、false:未使用 |
-
-**索引**
-
-| 索引名 | 类型 | 字段 | 说明 |
-| :--- | :--- | :--- | :--- |
-| inspection_submission_photo_pkey | 主键 | id | 主键 |
-| inspection_submission_photo_task_employee_upload_key | 唯一索引 | task_id, employee_no, upload_id | 同任务同人同上传标识唯一 |
-
-### 2.17 inspection_followup（巡检异常跟进表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| item_id | bigint | 否 | - | 提交项ID，唯一外键至 inspection_submission_item.id | - |
-| employee_no | varchar(64) | 否 | - | 跟进人工号 | - |
-| decision | varchar(20) | 否 | - | 跟进决策 | REPORT:报修、LINK:关联已有工单 |
-| repair_ticket_no | varchar(40) | 否 | - | 维修单号 | - |
-| created_at | timestamptz | 否 | - | 创建时间 | - |
-
-**索引**
-
-| 索引名 | 类型 | 字段 | 说明 |
-| :--- | :--- | :--- | :--- |
-| inspection_followup_item_id_key | 唯一索引 | item_id | 每个异常项只跟进一次 |
-
-### 2.18 repair_order（维修工单表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| ticket_no | varchar(40) | 否 | - | 工单号，唯一 | - |
-| equipment_id | bigint | 否 | - | 设备ID，外键至 equipment.id | - |
-| reporter_employee_no | varchar(64) | 否 | - | 报修人工号 | - |
-| description | varchar(2000) | 否 | - | 故障描述 | - |
-| photo_key | varchar(500) | 是 | - | 故障照片对象键 | - |
-| status | varchar(20) | 否 | NEW | 工单状态 | NEW:新建、ASSIGNED:已指派、IN_PROGRESS:处理中、PENDING_ACCEPTANCE:待验收、COMPLETED:已完成、CLOSED:已关闭 |
-| created_at | timestamptz | 否 | - | 创建时间 | - |
-| technician_employee_no | varchar(64) | 是 | - | 当前维修工工号 | - |
-| version | bigint | 否 | 0 | 乐观锁版本号 | - |
-
-**索引**
-
-| 索引名 | 类型 | 字段 | 说明 |
-| :--- | :--- | :--- | :--- |
-| repair_order_ticket_no_key | 唯一索引 | ticket_no | 工单号唯一 |
-| ix_repair_reporter_created | 普通索引 | reporter_employee_no, created_at DESC | 按报修人查询工单 |
-
-### 2.19 repair_follower（工单关注人表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| repair_id | bigint | 否 | - | 工单ID，外键至 repair_order.id | - |
-| employee_no | varchar(64) | 否 | - | 关注人工号 | - |
-
-**索引**
-
-| 索引名 | 类型 | 字段 | 说明 |
-| :--- | :--- | :--- | :--- |
-| repair_follower_pkey | 主键 | repair_id, employee_no | 复合主键 |
-
-### 2.20 repair_update（工单进展表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| repair_id | bigint | 否 | - | 工单ID，外键至 repair_order.id | - |
-| employee_no | varchar(64) | 否 | - | 更新人工号 | - |
-| description | varchar(2000) | 否 | - | 进展内容 | - |
-| created_at | timestamptz | 否 | - | 创建时间 | - |
-
-**索引**：无显式二级索引。
-
-### 2.21 repair_event（工单事件表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| repair_id | bigint | 否 | - | 工单ID，外键至 repair_order.id | - |
-| employee_no | varchar(64) | 否 | - | 操作人工号 | - |
-| event_type | varchar(30) | 否 | - | 事件类型 | ASSIGNED:指派、ACCEPTED:接单、REJECTED:退回、COMPLETED:完工、APPROVED:验收通过、APPROVED_ON_BEHALF:代验收通过、CLOSED:关闭 |
-| detail | varchar(6500) | 否 | - | 事件详情 | - |
-| created_at | timestamptz | 否 | - | 创建时间 | - |
-
-**索引**：无显式二级索引。
-
-### 2.22 repair_work（维修作业表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| repair_id | bigint | 否 | - | 工单ID，外键至 repair_order.id | - |
-| technician | varchar(64) | 否 | - | 维修人工号 | - |
-| cause | varchar(2000) | 否 | - | 故障原因 | - |
-| resolution | varchar(2000) | 否 | - | 处理结果 | - |
-| parts | varchar(2000) | 否 | - | 更换配件 | - |
-| minutes | integer | 否 | - | 维修工时，必须大于 0 | - |
-| completed_at | timestamptz | 否 | - | 完工时间 | - |
-
-**索引**：无显式二级索引。
-
-### 2.23 repair_work_photo（维修作业照片表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| work_id | bigint | 否 | - | 作业ID，外键至 repair_work.id | - |
-| object_key | varchar(500) | 否 | - | 照片对象键 | - |
-
-**索引**
-
-| 索引名 | 类型 | 字段 | 说明 |
-| :--- | :--- | :--- | :--- |
-| repair_work_photo_pkey | 主键 | work_id, object_key | 复合主键 |
-
-### 2.24 staged_work_photo（暂存维修照片表）
-
-| 字段名 | 数据类型 | 允许为空 | 默认值 | 字段含义 | 枚举值说明 |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| id | bigint | 否 | identity | 主键ID | - |
-| repair_id | bigint | 否 | - | 工单ID，外键至 repair_order.id | - |
-| employee_no | varchar(64) | 否 | - | 上传人工号 | - |
-| upload_id | varchar(100) | 否 | - | 客户端上传标识 | - |
-| content_sha256 | varchar(64) | 否 | - | 图片内容哈希 | - |
-| object_key | varchar(500) | 否 | - | 对象存储键 | - |
-| used | boolean | 否 | false | 是否已并入维修作业 | true:已使用、false:未使用 |
-
-**索引**
-
-| 索引名 | 类型 | 字段 | 说明 |
-| :--- | :--- | :--- | :--- |
-| staged_work_photo_repair_employee_upload_key | 唯一索引 | repair_id, employee_no, upload_id | 同工单同人同上传标识唯一 |
-
----
-
-## 3. 分库分表与数据源
-
-- 分库分表：无；未发现 ShardingSphere 配置、分表注解或路由逻辑。
-- 数据源：所有表均位于 Spring Boot 默认 PostgreSQL 数据源；未发现 `@DS` 或多 `DataSource Bean`。
-- 数据库迁移：Flyway，迁移目录为 `backend/src/main/resources/db/migration/`。
-
----
-
-*共计 24 张数据表*
+下表按业务职责列出各表主键、外键和关键业务字段；迁移中新增的字段（例如租户列、状态历史、重试与审计字段）已并入总览。PostgreSQL 类型、NULL、默认值、唯一约束和检查约束应以 `backend/src/main/resources/db/migration/V*.sql` 的最终迁移序列为准，避免将迁移初始定义误作最终 schema。
+
+| 表 | 关键字段定义（类型 / 约束） |
+|---|---|
+| `app_user` | id, enterprise_code, employee_no, name, role, enabled, department_id, wechat_openid |
+| `app_user_role` | user_id → app_user.id, role |
+| `enterprise` | code, name, enabled, trial_plan, trial_ends_at, ai_monthly_limit |
+| `department` | id, enterprise_code → enterprise.code, parent_id |
+| `custom_role` | id, enterprise_code, name |
+| `custom_role_permission` | role_id → custom_role.id, permission |
+| `custom_role_department` | role_id → custom_role.id, department_id → department.id |
+| `custom_role_location` | role_id → custom_role.id, location_id → facility_location.id |
+| `app_user_custom_role` | user_id → app_user.id, role_id → custom_role.id |
+| `administrator_guard` | id |
+| `account_audit` | id, employee_no, actor, action, created_at |
+| `enterprise_api_credential` | id, enterprise_code, secret_sha256, scopes, revoked_at |
+| `operation_audit` | id, enterprise_code, employee_no, request_path, response_status |
+| `facility_location` | id, name, parent_id → facility_location.id |
+| `facility_location_path` | enterprise_code → enterprise.code, ancestor_id, descendant_id |
+| `device_category` | id, name, enterprise_code |
+| `equipment` | id, enterprise_code, code, category_id, location_id, owner_employee_no, status, repair_status |
+| `inspection_item` | id, equipment_id → equipment.id, name, standard, sort_order |
+| `equipment_status_event` | id, equipment_id → equipment.id, previous_status, new_status, actor_employee_no |
+| `equipment_attachment` | id, equipment_id → equipment.id, kind, object_key, uploaded_by |
+| `knowledge_article` | id, enterprise_code, category_id → device_category.id, article_type, title, active |
+| `inspection_plan` | id, name, frequency, recurrence_interval, valid_from, assignee_employee_no |
+| `plan_equipment` | id, plan_id → inspection_plan.id, equipment_id → equipment.id |
+| `inspection_task` | id, plan_id → inspection_plan.id, equipment_id → equipment.id, execute_date, status |
+| `task_item_snapshot` | id, task_id → inspection_task.id, name, standard, sort_order |
+| `schedule_failure` | id, plan_id → inspection_plan.id, equipment_id → equipment.id, execute_date, resolved |
+| `inspection_task_transfer` | id, task_id → inspection_task.id, previous_employee_no, new_employee_no, transferred_at |
+| `inspection_submission` | id, task_id → inspection_task.id (unique), employee_no, submitted_at, client_submission_id |
+| `inspection_submission_item` | id, submission_id → inspection_submission.id, task_item_snapshot_id, outcome, decision, repair_ticket_no |
+| `inspection_submission_photo` | id, task_id → inspection_task.id, submission_id → inspection_submission.id, upload_id, object_key, used |
+| `inspection_followup` | id, item_id → inspection_submission_item.id (unique), decision, repair_ticket_no |
+| `repair_order` | id, ticket_no, equipment_id → equipment.id, reporter_employee_no, technician_employee_no, status, priority |
+| `repair_follower` | repair_id → repair_order.id, employee_no |
+| `repair_update` | id, repair_id → repair_order.id, employee_no, description |
+| `repair_event` | id, repair_id → repair_order.id, employee_no, event_type, detail |
+| `repair_work` | id, repair_id → repair_order.id, technician, cause, resolution, minutes, summary, classification |
+| `repair_work_photo` | work_id → repair_work.id, object_key |
+| `repair_work_material` | work_id → repair_work.id, material_order, kind, name, quantity |
+| `staged_work_photo` | id, repair_id → repair_order.id, upload_id, content_sha256, object_key, used |
+| `message_subscription` | id, enterprise_code, employee_no, event_type, consented |
+| `notification_outbox` | id, enterprise_code, employee_no, event_type, ticket_no, delivery_state |
+| `webhook_subscription` | id, enterprise_code, provider, delivery_url, event_types, active |
+| `webhook_delivery` | id, subscription_id → webhook_subscription.id, event_type, payload, status, attempts |
+| `subscription_plan` | plan_code, device_limit, user_limit, ai_monthly_limit |
+| `ai_usage_event` | id, enterprise_code, employee_no, feature, request_id, units |
+| `billing_invoice` | id, enterprise_code, billing_month, plan_code → subscription_plan.plan_code, status |
+| `ai_vision_submission` | id, enterprise_code, employee_no, request_id, object_key, review_state |
+
+### 索引与约束摘要
+
+- 唯一约束/索引：账号员工号及（企业、员工号）；设备（企业、设备编码）；类别（企业、名称）；巡检提交的任务与非空客户端提交号；维修工单号；自定义角色授权关联；AI 请求幂等键；通知事件键；以及各表迁移内声明的主键、外键和唯一约束。
+- 常用显式索引：巡检任务执行人/日期、巡检提交员工/提交时间、维修报修人/创建时间、部门企业、设备巡检项顺序、知识文章检索、操作审计查询、通知所有者/时间、AI 用量月份、AI 视觉所有者/时间、有效 API 凭据、待投递 webhook 和通知 outbox 重试。
+- PostgreSQL 行级安全策略（RLS）用于租户或所有者隔离；迁移中还定义触发器用于企业上下文注入与通知/集成投递。
+
+### 分库分表与数据源
+
+未发现 ShardingSphere 或自定义分表路由配置。数据源为单一 PostgreSQL JDBC 数据源；无 `@DS` 或多 DataSource 配置证据。租户隔离由企业字段与 RLS 策略实现，不属于分库分表。
+
+### 迁移来源
+
+全部 schema 事实来自 `backend/src/main/resources/db/migration/V1__*.sql` 至 `V79__*.sql`。实体/Repository 在 Java 中与迁移定义并存，迁移序列优先；数据库配置与有效依赖见 `backend/src/main/resources/application.properties` 和 `backend/pom.xml`。
+
+*共计 47 张表。*

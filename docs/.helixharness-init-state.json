@@ -16,5 +16,58 @@
   ],
   "userConfirmed": false,
   "scanStatus": "completed",
-  "bootstrapStatus": "pending"
+  "bootstrapStatus": "completed",
+  "deliverables": {
+    "knowledge": {
+      "files": [
+        "docs/knowledge/api/ai-api.md",
+        "docs/knowledge/api/auth-api.md",
+        "docs/knowledge/api/catalog-api.md",
+        "docs/knowledge/api/demo-api.md",
+        "docs/knowledge/api/index.md",
+        "docs/knowledge/api/inspections-api.md",
+        "docs/knowledge/api/integrations-api.md",
+        "docs/knowledge/api/planning-api.md",
+        "docs/knowledge/api/repairs-api.md",
+        "docs/knowledge/architecture.md",
+        "docs/knowledge/database/er.md",
+        "docs/knowledge/database/index.md",
+        "docs/knowledge/domain-mapping.md",
+        "docs/knowledge/domain-model.md",
+        "docs/knowledge/exp/index.md",
+        "docs/knowledge/index.md",
+        "docs/knowledge/prd/index.md",
+        "docs/knowledge/project-context.md",
+        "docs/knowledge/service-boundary.md",
+        "docs/knowledge/service-meta.yaml"
+      ],
+      "count": 20
+    },
+    "harness": {
+      "files": [
+        "docs/harness/architecture/index.md",
+        "docs/harness/index.md",
+        "docs/harness/infrastructure/api.md",
+        "docs/harness/infrastructure/concurrency.md",
+        "docs/harness/infrastructure/database.md",
+        "docs/harness/infrastructure/index.md",
+        "docs/harness/infrastructure/logging.md",
+        "docs/harness/infrastructure/security.md",
+        "docs/harness/invariants/biz.md",
+        "docs/harness/linters/index.md",
+        "docs/harness/linters/invariant-check.py",
+        "docs/harness/linters/spec-sync-check.py"
+      ],
+      "count": 12
+    },
+    "hooks": {
+      "files": [
+        "docs/hooks/cr-checklist.md",
+        "docs/hooks/index.md",
+        "docs/hooks/post-action.md"
+      ],
+      "count": 3
+    }
+  },
+  "completedAt": 1798738458.976937
 }

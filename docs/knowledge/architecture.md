@@ -1,155 +1,93 @@
 # 技术栈与架构全景
 
-> 生成时间：2026-12-27
+> 生成时间：2027-01-01
 >
-> 扫描范围：`backend/pom.xml`、`backend/src/main`、`backend/Dockerfile`、`docker-compose.yml`、
-> `admin-web/package.json`、`mini-program/package.json`。本文只记录本次范围内可验证的事实；
-> 前端详细架构由 `scan-frontend-meta` 负责，CI 配置、测试源码和数据库运行态不在本次读取范围。
+> 扫描范围：后端 Maven 构建文件、`backend/src/**`、后端 Dockerfile、根目录 Docker Compose、README、GitHub Actions 工作流和 `docs/knowledge/**`。前端版本信息沿用既有文档，未重新扫描前端业务代码。
 
 ## 1. 技术栈总览
 
 | 维度 | 技术选型 | 版本 | 说明 |
 | :--- | :--- | :--- | :--- |
-| 语言 | Java | 21 | `pom.xml` 的 `java.version` |
-| 构建 | Maven | 3.9.9 | Docker 构建阶段使用 `maven:3.9.9-eclipse-temurin-21` |
+| 语言 | Java | 21 | `backend/pom.xml` 的 `java.version` |
+| 构建 | Maven | 3.9.9（镜像构建） | Maven Wrapper 未在本扫描范围确认；Dockerfile 使用 Maven 3.9.9 |
 | 应用框架 | Spring Boot | 4.2.1 | 父 POM 版本 |
 | Web | Spring Web MVC | 父 POM 管理 | `spring-boot-starter-webmvc` |
-| 数据访问 | Spring Data JPA / Hibernate | 父 POM 管理 | `spring-boot-starter-data-jpa`，`ddl-auto=validate` |
-| 数据库 | PostgreSQL | 17 | Compose 使用 `postgres:17-alpine` |
-| 数据库迁移 | Flyway | 父 POM 管理 | `spring-boot-starter-flyway`，迁移目录含 V1-V25 |
-| 安全 | Spring Security | 父 POM 管理 | 会话安全上下文、CSRF、BCrypt、角色授权 |
-| 对象存储 | AWS SDK S3 / SeaweedFS | AWS SDK BOM 2.61.7；SeaweedFS 3.60 | S3 兼容接口保存巡检和维修照片 |
-| 调度 | Spring Scheduling | 父 POM 管理 | 应用内定时任务，非分布式调度 |
-| 测试依赖 | Spring Boot Test / Web MVC Test / Security Test | 父 POM 管理 | 仅能确认依赖声明；测试源码不在本次读取范围 |
-| 管理端客户端 | Vue / Element Plus / Vite | Vue 3.5.25；Element Plus 2.11.8；Vite 7.2.2 | 来自 `admin-web/package.json`，详细前端扫描另属 `scan-frontend-meta` |
-| 小程序客户端 | uni-app / Vue / Vite | uni-app 3.0.0-alpha-5040120261223001；Vue 3.5.24；Vite 5.2.8 | 来自 `mini-program/package.json`，详细前端扫描另属 `scan-frontend-meta` |
+| 数据访问 | Spring Data JPA / Hibernate | 父 POM 管理 | `spring-boot-starter-data-jpa`，启动时校验 schema |
+| 数据库 | PostgreSQL | 17（Compose） | JDBC 驱动为运行时依赖 |
+| 数据库迁移 | Flyway | 父 POM 管理 | PostgreSQL 扩展；当前迁移文件 V1-V79 |
+| 安全 | Spring Security | 父 POM 管理 | HTTP session、CSRF、密码哈希和请求授权 |
+| 校验 | Jakarta Bean Validation | 父 POM 管理 | `spring-boot-starter-validation` |
+| 对象存储 | AWS SDK S3 / SeaweedFS | AWS SDK BOM 2.61.7；SeaweedFS 3.60 | 通过 S3 兼容接口访问 |
+| 测试 | Spring Boot Test、Web MVC Test、Security Test | 父 POM 管理 | 测试依赖在 POM 中声明；后端有 17 个测试源码文件 |
+| 管理端客户端 | Vue / Element Plus / Vite | Vue 3.5.25；Element Plus 2.11.8；Vite 7.2.2 | 保留既有扫描记录；客户端详情见前端扫描产物 |
+| 小程序客户端 | uni-app / Vue / Vite | uni-app 3.0.0-alpha-5040120261223001；Vue 3.5.24；Vite 5.2.8 | 保留既有扫描记录；客户端详情见前端扫描产物 |
+
+未从依赖中发现 Redis、消息队列、搜索引擎、Feign/gRPC 等组件；没有据此推断额外的缓存或服务通信设施。
 
 ## 2. 架构设计
 
 ### 2.1 整体架构
 
-当前后端是**单体、单 Maven 模块的模块化 Spring Boot 应用**。`pom.xml` 没有声明多模块，
-应用入口只有一个 `SmartInspectApplication`。代码按业务包划分：
+后端是单 Maven 模块的 Spring Boot 模块化单体，入口为 `SmartInspectApplication`。代码按业务域包组织：`auth`（账号、权限及组织）、`catalog`（设备与检查项）、`planning`（计划与任务）、`inspections`（巡检提交）、`repairs`（报修维修）、`integrations`（外部集成）、`ai`（AI 辅助）和 `demo`（演示数据）。数据库和文件分别由 PostgreSQL、S3 兼容对象存储提供。
 
-| 包 | 职责 |
-| :--- | :--- |
-| `auth` | 账号、角色、登录、密码、管理员初始化、账号审计和管理员保护锁 |
-| `catalog` | 位置、设备分类、设备、检查项和设备状态 |
-| `planning` | 巡检计划、任务快照、计划生成、失败记录和预加载数据 |
-| `inspections` | 巡检提交、异常处置、照片暂存/复用、离线幂等和后续报修关联 |
-| `repairs` | 报修、派单、接单、验收、维修记录、事件、关注人和对象存储 |
-| `demo` | 演示数据播种与带确认标识的演示重置 |
-
-运行形态是“管理端 + 小程序 + 一个 API 进程 + PostgreSQL + S3 兼容存储”的组合，
-不是微服务拆分。Compose 中的 `admin` 和 `mp-build` 是客户端构建/服务单元，
-`api` 才是业务后端进程。
+Compose 定义 `db`、`seaweedfs`、`api`、`admin` 和带 profile 的 `mp-build` 服务。只有 `api` 是业务后端进程；这不是多个业务微服务。项目上下文将目标描述为“Spring Boot 模块化单体”。
 
 ### 2.2 代码分层
 
-主要采用**Controller + Entity + Repository 的轻量三层结构**：
+代码以业务域包为主，域内常见 Controller、JPA Entity 和 Repository。Controller 暴露 REST 接口并承担部分事务及业务编排，Repository 使用 Spring Data JPA，另有少量独立 Service 类；未见统一的 DDD 分层或 CQRS 结构。
 
-- `@RestController` 直接接收请求、执行业务校验并返回 record 视图；
-- JPA `@Entity` 承载状态和状态迁移方法；
-- `JpaRepository` 及少量 `@Query` 负责持久化查询；
-- `RepairHandoverService` 和 `PrivateObjectStorage` 是有限的服务层，
-  没有统一的 application/domain/infrastructure 分层，也没有 CQRS 或事件溯源实现。
+并发保护包含 Repository 上的悲观写锁、维修工单实体的 `@Version` 乐观锁及数据库唯一约束。应用启用 JPA schema 校验（`ddl-auto=validate`），Flyway 在启动时执行迁移。
 
-事务边界多数放在 Controller 或 Service 的 `@Transactional` 上。并发控制同时使用：
+### 2.3 服务通信和存储
 
-- `InspectionTaskRepository`、`SubmissionItemRepository`、`RepairOrderRepository`
-  和 `AdministratorGuardRepository` 的 `PESSIMISTIC_WRITE`；
-- `RepairOrder` 的 `@Version` 乐观锁；
-- 数据库唯一约束，例如任务的计划/设备/日期唯一、提交的 `client_submission_id` 唯一。
+客户端通过 HTTP REST API 访问后端。后端以 AWS SDK S3 客户端访问 SeaweedFS；没有发现内部 RPC 或消息队列依赖。数据库访问由 Spring Data JPA 完成，迁移脚本位于 `backend/src/main/resources/db/migration/`。
 
-### 2.3 服务间通信
+### 2.4 巡检提交和调度
 
-业务服务间没有 Feign、gRPC、Dubbo、消息队列或 RPC 依赖；客户端通过 REST/JSON
-访问 `/api/**`。对象存储通过 AWS SDK 的 S3 客户端访问，服务端保存 `object_key`，
-读取时由后端代理返回图片字节。Compose 中 API 与 PostgreSQL、SeaweedFS 之间使用
-服务名网络通信，API 端口映射为 8081。
+项目确认的业务约束是：巡检员决定是否报修，记录异常不会自动报修；任务预加载后可离线巡检；联网后可重试且同次提交应去重。实现中提交携带 `clientSubmissionId`，按员工和提交标识查找既有提交，迁移 V25 为非空标识建立部分唯一索引。任务、巡检提交项和维修工单等 Repository 还使用悲观锁，维修工单有乐观版本字段。
 
-### 2.4 领域数据流
+`@EnableScheduling` 启用进程内调度。计划任务在应用就绪时补跑，并通过 Asia/Shanghai 时区的每日 cron 生成当日任务；另有 Webhook、微信通知和维修时限通知的定时处理。调度随 API 实例运行，未发现 Quartz 或独立分布式调度器依赖。
 
-1. `planning` 按计划生成任务，并将检查项复制为 `TaskItemSnapshot`；
-2. 小程序通过 `/api/inspections/preload` 预加载当天任务、设备检查项和未关闭工单；
-3. `inspections` 校验设备核对方式、检查项完整性、异常处置和时间窗口后创建提交；
-4. `REPORT` 按异常分组创建维修工单，`LINK` 关联已有工单，`DEFER` 保留后续处置；
-5. `repairs` 完成派单、接单、维修记录、验收、关闭和事件留痕；
-6. 照片先写入 S3 兼容存储，再以 upload id、SHA-256 摘要和 `used` 标记复用。
+### 2.5 安全与配置
 
-离线重试的后端基础是 `clientSubmissionId`：同一员工和同一标识命中已有提交时直接返回原回执；
-数据库迁移 V25 为该字段建立部分唯一索引。照片上传也以 `uploadId` 去重，并在提交时
-要求未使用且摘要一致。
-
-### 2.5 安全与权限
-
-- 登录使用工号、密码和 BCrypt 校验；登录成功后轮换会话 ID 并保存到
-  `HttpSessionSecurityContextRepository`；
-- 默认所有请求需要认证，`/api/auth/login`、`/api/auth/csrf`、`/actuator/health` 放行；
-- `/api/admin/**` 要求 `ROLE_ADMIN`；
-- 账号角色为 `ADMIN`、`EMPLOYEE`、`INSPECTOR`、`TECHNICIAN`，账号操作写入
-  `account_audit`，并用 `administrator_guard` 行锁保护管理员变更；
-- 密码重置、账号禁用、角色变更和交接均有状态/责任人校验。
-
-### 2.6 调度与运行时
-
-应用启用 `@EnableScheduling`。`ScheduleRunner` 在 `ApplicationReadyEvent` 补生成
-错过的日期，并在 Asia/Shanghai 时区每天 `00:05` 生成当天任务；生成失败进入
-`schedule_failure`，可通过管理端重试。该调度器随 API 进程运行，没有发现
-Quartz、XXL-JOB 或分布式锁调度依赖。
+Spring Security 配置默认保护 API，显式放行登录、CSRF 获取、平台登录、试用注册和健康检查路径；启用 CSRF。数据库连接、API 端口、S3 存储以及 AI、微信和 Webhook 集成配置由环境变量覆盖。默认 API 端口为 8081，上传文件上限为 8 MB、请求上限为 10 MB。
 
 ## 3. 工程规范
 
 | 规范项 | 工具 | 配置文件 | 说明 |
 | :--- | :--- | :--- | :--- |
-| 构建 | Maven | `backend/pom.xml` | 单模块，Spring Boot Maven Plugin 打包 |
-| 容器构建 | Docker 多阶段 | `backend/Dockerfile` | Maven 3.9.9 + Temurin 21 构建，Temurin 21 JRE 运行 |
-| 本地运行编排 | Docker Compose | `docker-compose.yml` | PostgreSQL、SeaweedFS、API、管理端和小程序构建单元 |
-| 数据库迁移 | Flyway | `backend/src/main/resources/db/migration` | V1-V25 增量迁移，应用启动时启用 |
-| 数据库校验 | JPA validate | `application.properties` | `spring.jpa.hibernate.ddl-auto=validate` |
-| API 健康检查 | Compose healthcheck | `docker-compose.yml` | API 检查 `/api/auth/csrf`；安全规则另放行 `/actuator/health` |
-| 测试依赖 | Spring Test / Web MVC Test / Security Test | `backend/pom.xml` | 依赖已声明；测试源码和覆盖率配置不在本次读取范围 |
-| CI/CD | 未在本次读取范围 | - | 未读取 `.github`、Jenkins 或 GitLab 配置，不作存在性结论 |
-| 代码规范 | 未在本次读取范围 | - | 未读取 Checkstyle、SpotBugs 或前端 lint 配置，不作存在性结论 |
+| 构建与打包 | Maven / Spring Boot Maven Plugin | `backend/pom.xml` | 单模块构建 |
+| 数据库迁移 | Flyway | `backend/src/main/resources/db/migration/` | V1-V79 SQL 迁移；应用配置启用 Flyway |
+| 测试 | Spring Boot Test、JUnit 5 等 | `backend/src/test/java/`、`backend/pom.xml` | 存在 17 个 Java 测试文件；测试依赖已声明 |
+| 容器构建 | Docker 多阶段构建 | `backend/Dockerfile` | Maven 3.9.9 + Temurin 21 构建，Temurin 21 JRE 运行 |
+| 本地/演示编排 | Docker Compose | `docker-compose.yml` | PostgreSQL、SeaweedFS、API、管理端及小程序构建服务 |
+| CI/CD | 未发现 GitHub Actions 工作流文件 | `.github/workflows/` | 本次检查该目录未列出工作流文件 |
+| 代码规范 | 未发现后端 Checkstyle / SpotBugs 配置 | - | 本次扫描未见相应工具配置 |
+| 覆盖率 | 未发现 JaCoCo 配置 | `backend/pom.xml` | POM 未声明覆盖率插件 |
+
+项目知识库记录最近一次后端本地全量验证为 17 个测试类、96 项测试通过；该记录注明使用隔离 PostgreSQL 17.12 测试库，并覆盖 Flyway checksum 校验。容器构建及重建仍列为待验证事项，因此 Compose/Docker 配置的存在不代表部署环境已验收。
 
 ## 4. 端口、环境与部署
 
 | 组件 | 默认端口/地址 | 来源 |
 | :--- | :--- | :--- |
-| API | 8081 | `SMARTINSPECT_API_PORT` 默认值 |
-| PostgreSQL | 宿主 127.0.0.1:55432 -> 容器 5432 | `docker-compose.yml` |
-| SeaweedFS S3 | 宿主 127.0.0.1:8333 | `docker-compose.yml` |
-| 管理端 | 8080 -> 容器 80 | `docker-compose.yml` |
-| 小程序构建 | `VITE_API_BASE_URL` 默认 http://localhost:8081 | `docker-compose.yml` |
+| API | 8081 | `SMARTINSPECT_API_PORT` 默认值；Compose 映射到容器 8081 |
+| PostgreSQL | 宿主 `127.0.0.1:55432` → 容器 5432 | Compose |
+| SeaweedFS S3 | 宿主 `127.0.0.1:8333` | Compose |
+| 管理端容器 | 80；宿主默认 8080 | Compose |
+| 小程序构建 API 地址 | `http://localhost:8081` | Compose 的 `VITE_API_BASE_URL` 默认值 |
 
-关键环境变量包括 `SMARTINSPECT_DB_URL`、`SMARTINSPECT_DB_USERNAME`、
-`SMARTINSPECT_DB_PASSWORD`、`SMARTINSPECT_S3_ENDPOINT`、
-`SMARTINSPECT_S3_ACCESS_KEY`、`SMARTINSPECT_S3_SECRET_KEY`、
-`SMARTINSPECT_S3_BUCKET`、`SMARTINSPECT_BOOTSTRAP_PASSWORD` 和
-`SMARTINSPECT_API_PORT`。
+后端关键配置变量包括 `SMARTINSPECT_DB_URL`、`SMARTINSPECT_DB_USERNAME`、`SMARTINSPECT_DB_PASSWORD`、`SMARTINSPECT_API_PORT`、`SMARTINSPECT_S3_ENDPOINT`、`SMARTINSPECT_S3_ACCESS_KEY`、`SMARTINSPECT_S3_SECRET_KEY` 和 `SMARTINSPECT_S3_BUCKET`。集成项还使用 `SMARTINSPECT_AI_*`、`SMARTINSPECT_WECHAT_*`、`SMARTINSPECT_WEBHOOK_ENCRYPTION_KEY` 等变量。
 
-## 5. 证据索引（本产物）
+本地无需 Docker 也可运行后端，需自行提供 PostgreSQL 和兼容 S3 的对象存储；容器演示命令及待验收事项见 `docs/knowledge/project-context.md` 与 `docs/local-startup.md`。
 
-以下行号对应本次扫描读取的文件，供后续评审复核：
+## 5. 主要证据路径
 
-- `backend/pom.xml:3-6`：Spring Boot 4.2.1、Java 21、AWS SDK BOM 2.61.7；
-- `backend/pom.xml:8-20`：Web、Security、JPA、Validation、Flyway、S3、PostgreSQL 和测试依赖；
-- `backend/src/main/resources/application.properties:1-14`：数据库、JPA、Flyway、端口和 S3 配置；
-- `backend/src/main/java/com/smartinspect/SmartInspectApplication.java:7-12`：应用入口和调度启用；
-- `backend/src/main/java/com/smartinspect/SecurityConfiguration.java:18-48`：会话、CSRF、角色授权和 BCrypt；
-- `backend/src/main/java/com/smartinspect/auth/AuthController.java:34-85`：登录、改密、会话和 CSRF 接口；
-- `backend/src/main/java/com/smartinspect/planning/ScheduleRunner.java:26-60`：启动补跑和每日任务生成；
-- `backend/src/main/java/com/smartinspect/planning/PlanningController.java:162-180`：离线预加载接口；
-- `backend/src/main/java/com/smartinspect/inspections/InspectionSubmissionController.java:36-78`：提交、幂等和异常处置；
-- `backend/src/main/java/com/smartinspect/inspections/InspectionSubmissionController.java:81-95`：照片暂存、摘要校验和读取；
-- `backend/src/main/java/com/smartinspect/inspections/InspectionSubmission.java:10-25`：提交实体和 `clientSubmissionId`；
-- `backend/src/main/java/com/smartinspect/repairs/RepairOrder.java:16-31`：工单状态机和乐观锁版本；
-- `backend/src/main/java/com/smartinspect/repairs/RepairDispatchController.java:31-48`：派单、验收、关闭和维修记录；
-- `backend/src/main/java/com/smartinspect/repairs/ObjectStorageConfiguration.java:18-22`：S3 客户端配置；
-- `backend/src/main/java/com/smartinspect/repairs/PrivateObjectStorage.java:11-13`：对象写入与读取；
-- `backend/src/main/resources/db/migration/V25__inspection_idempotency_photos.sql:1-13`：提交幂等和照片唯一约束；
-- `backend/src/main/resources/db/migration/V21__account_audit.sql:1-8`：账号审计表；
-- `backend/Dockerfile:1-11`：多阶段 Maven/JRE 镜像和 8081 端口；
-- `docker-compose.yml:1-72`：PostgreSQL、SeaweedFS、API、管理端和小程序构建编排；
-- `admin-web/package.json:6-22`：管理端脚本和 Vue/Element Plus/Vite 版本；
-- `mini-program/package.json:6-26`：uni-app、Vue、Vite、Vitest 版本和构建脚本。
+- `backend/pom.xml`：Java、Spring Boot、依赖及测试框架声明。
+- `backend/src/main/resources/application.properties`：数据库、Flyway、端口、上传限制、对象存储和外部集成配置。
+- `backend/src/main/java/com/smartinspect/SmartInspectApplication.java`：应用入口及调度启用。
+- `backend/src/main/java/com/smartinspect/SecurityConfiguration.java`：会话安全、CSRF 与路径授权。
+- `backend/src/main/java/com/smartinspect/inspections/InspectionSubmissionController.java` 与 `backend/src/main/resources/db/migration/V25__inspection_idempotency_photos.sql`：巡检提交幂等实现及数据库约束。
+- `backend/src/main/java/com/smartinspect/planning/ScheduleRunner.java`：计划任务调度。
+- `backend/Dockerfile`、`docker-compose.yml`：镜像构建与服务编排。
+- `docs/knowledge/project-context.md`：已确认需求、架构目标、测试记录及待完成验收项。

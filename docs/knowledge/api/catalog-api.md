@@ -1,412 +1,284 @@
-# 设备目录 API 文档
+# 设备目录与知识库 API 文档
 
 > 协议：HTTP REST
-> 基础路径：`/api/admin`、`/api/equipment`
-> 入口类：`CatalogController`
-> 鉴权：`/api/admin/**` 需要 `ROLE_ADMIN`；`/api/equipment/lookup` 需要登录
+> 信息来源：代码扫描；以下内容来自入口控制器方法映射、签名和入口类定义的 record。
+> 鉴权：项目通过全局 Spring Security 配置控制；方法签名中的 `Authentication` / `Principal` 表示读取当前身份，未出现时此处不推断匿名或鉴权状态。
 
----
+## CatalogController.java
 
-## 接口列表
+入口类：`CatalogController`；类级路径：`无`。
 
-| 序号 | 路径 | 方法 | 功能 | 需要鉴权 |
-| :--- | :--- | :--- | :--- | :--- |
-| 1 | /api/admin/locations | GET | 查询位置列表 | 是（ROLE_ADMIN） |
-| 2 | /api/admin/locations | POST | 创建位置 | 是（ROLE_ADMIN） |
-| 3 | /api/admin/categories | GET | 查询设备分类 | 是（ROLE_ADMIN） |
-| 4 | /api/admin/categories | POST | 创建设备分类 | 是（ROLE_ADMIN） |
-| 5 | /api/admin/equipment | GET | 查询设备列表 | 是（ROLE_ADMIN） |
-| 6 | /api/admin/equipment/search | GET | 搜索设备 | 是（ROLE_ADMIN） |
-| 7 | /api/admin/equipment/{equipmentId}/label | GET | 获取设备标签 | 是（ROLE_ADMIN） |
-| 8 | /api/admin/categories/{categoryId} | DELETE | 删除设备分类 | 是（ROLE_ADMIN） |
-| 9 | /api/admin/locations/{locationId} | DELETE | 删除位置 | 是（ROLE_ADMIN） |
-| 10 | /api/admin/equipment | POST | 创建设备 | 是（ROLE_ADMIN） |
-| 11 | /api/admin/equipment/{equipmentId}/disable-impact | GET | 查询停用影响 | 是（ROLE_ADMIN） |
-| 12 | /api/admin/equipment/{equipmentId}/disable | POST | 停用设备 | 是（ROLE_ADMIN） |
-| 13 | /api/admin/equipment/{equipmentId}/enable | POST | 恢复设备 | 是（ROLE_ADMIN） |
-| 14 | /api/admin/equipment/{equipmentId}/archive | POST | 归档设备 | 是（ROLE_ADMIN） |
-| 15 | /api/admin/equipment/{equipmentId}/inspection-items | GET | 查询检查项 | 是（ROLE_ADMIN） |
-| 16 | /api/admin/equipment/{equipmentId}/inspection-items | POST | 创建检查项 | 是（ROLE_ADMIN） |
-| 17 | /api/equipment/lookup | GET | 按编号查询启用设备 | 是 |
+### GET /api/admin/locations
 
----
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:33`
 
-## GET /api/admin/locations — 查询位置列表
+方法签名：`List<LocationView> locations(org.springframework.security.core.Authentication actor)`
 
-**入口**：`CatalogController.locations`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：返回全部设施位置。
+响应类型：`List<LocationView>`。
 
-### 请求参数
+### POST /api/admin/locations
 
-无。
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:35`
 
-### 响应（`Array<LocationView>`）
+方法签名：`@ResponseStatus(HttpStatus.CREATED) LocationView createLocation(@Valid @RequestBody CreateLocation input, org.springframework.security.core.Authentication actor)`
 
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| id | Long | 是 | 位置 ID |
-| name | String | 是 | 位置名称 |
-| parentId | Long | 否 | 上级位置 ID |
-| parentName | String | 否 | 上级位置名称 |
+请求体类型：`CreateLocation`（字段见本入口类的数据结构）。
 
----
+### GET /api/admin/categories
 
-## POST /api/admin/locations — 创建位置
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:46`
 
-**入口**：`CatalogController.createLocation`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：创建位置，可指定上级位置。
+方法签名：`List<CategoryView> categories()`
 
-### 请求参数
+响应类型：`List<CategoryView>`。
 
-**请求体（`CreateLocation`）**
+### POST /api/admin/categories
 
-| 字段名 | 类型 | 必填 | 校验规则 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| name | String | 是 | @NotBlank，最大 120 | 位置名称 |
-| parentId | Long | 否 | - | 上级位置 ID |
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:48`
 
-### 响应（`LocationView`）
+方法签名：`@ResponseStatus(HttpStatus.CREATED) CategoryView createCategory(@Valid @RequestBody CreateCategory input, org.springframework.security.core.Authentication actor)`
 
-字段同“查询位置列表”。
+请求体类型：`CreateCategory`（字段见本入口类的数据结构）。
 
----
+### GET /api/admin/equipment
 
-## GET /api/admin/categories — 查询设备分类
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:54`
 
-**入口**：`CatalogController.categories`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：返回全部设备分类。
+方法签名：`List<EquipmentView> equipment()`
 
-### 请求参数
+响应类型：`List<EquipmentView>`。
 
-无。
+### GET /api/admin/equipment/search
 
-### 响应（`Array<CategoryView>`）
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:56`
 
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| id | Long | 是 | 分类 ID |
-| name | String | 是 | 分类名称 |
+方法签名：`List<EquipmentView> searchEquipment(@RequestParam(required=false) String q,@RequestParam(required=false) Long categoryId,@RequestParam(required=false) Long locationId,@RequestParam(required=false) String status,@RequestParam(required=false) String ownerEmployeeNo, org.springframework.security.core.Authentication actor)`
 
----
+响应类型：`List<EquipmentView>`。
+查询/表单参数：见方法签名中的注解、参数名及类型；未注解身份参数不作为客户端字段。
 
-## POST /api/admin/categories — 创建设备分类
+### GET /api/admin/equipment/{equipmentId}/label
 
-**入口**：`CatalogController.createCategory`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：创建设备分类；名称重复时返回 409。
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:72`
 
-### 请求参数
+方法签名：`LabelView label(@PathVariable Long equipmentId)`
 
-**请求体（`CreateCategory`）**
+响应类型：`LabelView`。
 
-| 字段名 | 类型 | 必填 | 校验规则 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| name | String | 是 | @NotBlank，最大 100 | 分类名称 |
+### DELETE /api/admin/categories/{categoryId}
 
-### 响应（`CategoryView`）
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:78`
 
-字段同“查询设备分类”。
+方法签名：`java.util.Map<String,Object> deleteCategory(@PathVariable Long categoryId)`
 
----
+响应类型：`java.util.Map<String,Object>`。
 
-## GET /api/admin/equipment — 查询设备列表
+### DELETE /api/admin/locations/{locationId}
 
-**入口**：`CatalogController.equipment`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：返回全部设备及维修状态。
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:84`
 
-### 请求参数
+方法签名：`java.util.Map<String,Object> deleteLocation(@PathVariable Long locationId, org.springframework.security.core.Authentication actor)`
 
-无。
+响应类型：`java.util.Map<String,Object>`。
 
-### 响应（`Array<EquipmentView>`）
+### POST /api/admin/equipment
 
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| id | Long | 是 | 设备 ID |
-| code | String | 是 | 设备编号 |
-| name | String | 是 | 设备名称 |
-| category | String | 是 | 分类名称 |
-| location | String | 是 | 位置名称 |
-| status | String | 是 | 设备状态 |
-| repairStatus | String | 是 | 维修状态：NORMAL/FAULT/REPAIRING/DISABLED |
-| ownerEmployeeNo | String | 否 | 责任人工号 |
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:94`
 
----
+方法签名：`@ResponseStatus(HttpStatus.CREATED) EquipmentView createEquipment(@Valid @RequestBody CreateEquipment input, org.springframework.security.core.Authentication actor)`
 
-## GET /api/admin/equipment/search — 搜索设备
+请求体类型：`CreateEquipment`（字段见本入口类的数据结构）。
 
-**入口**：`CatalogController.searchEquipment`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：按关键字、分类、位置（含下级）、状态和责任人筛选设备。
+### GET /api/admin/equipment/{equipmentId}/disable-impact
 
-### 请求参数
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:104`
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Query | q | String | 否 | 关键字，匹配编号、名称、分类、位置 |
-| Query | categoryId | Long | 否 | 分类 ID |
-| Query | locationId | Long | 否 | 位置 ID，含下级位置 |
-| Query | status | String | 否 | 设备状态 |
-| Query | ownerEmployeeNo | String | 否 | 责任人工号 |
+方法签名：`DisableImpact disableImpact(@PathVariable Long equipmentId)`
 
-### 响应（`Array<EquipmentView>`）
+响应类型：`DisableImpact`。
 
-字段同“查询设备列表”。
+### POST /api/admin/equipment/{equipmentId}/disable
 
----
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:115`
 
-## GET /api/admin/equipment/{equipmentId}/label — 获取设备标签
+方法签名：`EquipmentView disable(@PathVariable Long equipmentId,@Valid @RequestBody DisableEquipment input,java.security.Principal actor)`
 
-**入口**：`CatalogController.label`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：返回设备标签和二维码载荷。
+请求体类型：`DisableEquipment`（字段见本入口类的数据结构）。
+响应类型：`EquipmentView`。
 
-### 请求参数
+### POST /api/admin/equipment/{equipmentId}/enable
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | equipmentId | Long | 是 | 设备 ID |
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:129`
 
-### 响应（`LabelView`）
+方法签名：`EquipmentView enable(@PathVariable Long equipmentId,java.security.Principal actor)`
 
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| code | String | 是 | 设备编号 |
-| name | String | 是 | 设备名称 |
-| category | String | 是 | 分类名称 |
-| location | String | 是 | 位置名称 |
-| qrPayload | String | 是 | 二维码载荷，格式 `SMARTINSPECT:{code}` |
+响应类型：`EquipmentView`。
 
----
+### POST /api/admin/equipment/{equipmentId}/archive
 
-## DELETE /api/admin/categories/{categoryId} — 删除设备分类
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:138`
 
-**入口**：`CatalogController.deleteCategory`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：删除未被设备引用的分类。
+方法签名：`EquipmentView archive(@PathVariable Long equipmentId,java.security.Principal actor)`
 
-### 请求参数
+响应类型：`EquipmentView`。
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | categoryId | Long | 是 | 分类 ID |
+### POST /api/admin/equipment/{equipmentId}/scrap
 
-### 响应（`Map<String,Object>`）
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:150`
 
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| deleted | Boolean | 是 | 固定为 `true` |
+方法签名：`EquipmentView scrap(@PathVariable Long equipmentId,@Valid @RequestBody DisableEquipment input,java.security.Principal actor)`
 
----
+请求体类型：`DisableEquipment`（字段见本入口类的数据结构）。
+响应类型：`EquipmentView`。
 
-## DELETE /api/admin/locations/{locationId} — 删除位置
+### GET /api/admin/equipment/{equipmentId}/status-history
 
-**入口**：`CatalogController.deleteLocation`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：删除未被设备或下级位置引用的位置。
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:160`
 
-### 请求参数
+方法签名：`List<StatusEvent> statusHistory(@PathVariable Long equipmentId)`
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | locationId | Long | 是 | 位置 ID |
+响应类型：`List<StatusEvent>`。
 
-### 响应（`Map<String,Object>`）
+### GET /api/admin/equipment/{equipmentId}/warranty
 
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| deleted | Boolean | 是 | 固定为 `true` |
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:164`
 
----
+方法签名：`WarrantyView warranty(@PathVariable Long equipmentId)`
 
-## POST /api/admin/equipment — 创建设备
+响应类型：`WarrantyView`。
 
-**入口**：`CatalogController.createEquipment`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：创建设备并设置责任人。
+### PUT /api/admin/equipment/{equipmentId}/warranty
 
-### 请求参数
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:166`
 
-**请求体（`CreateEquipment`）**
+方法签名：`WarrantyView updateWarranty(@PathVariable Long equipmentId,@Valid @RequestBody WarrantyInput input)`
 
-| 字段名 | 类型 | 必填 | 校验规则 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| code | String | 是 | @NotBlank，最大 64 | 设备编号 |
-| name | String | 是 | @NotBlank，最大 160 | 设备名称 |
-| categoryId | Long | 是 | @NotNull | 分类 ID |
-| locationId | Long | 是 | @NotNull | 位置 ID |
-| ownerEmployeeNo | String | 是 | @NotBlank，最大 64 | 责任人工号 |
+请求体类型：`WarrantyInput`（字段见本入口类的数据结构）。
+响应类型：`WarrantyView`。
 
-### 响应（`EquipmentView`）
+### POST /api/admin/equipment/{equipmentId}/attachments
 
-字段同“查询设备列表”。
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:171`
 
----
+方法签名：`@ResponseStatus(HttpStatus.CREATED) AttachmentView uploadAttachment(@PathVariable Long equipmentId,@RequestParam String kind,@RequestPart("file") org.springframework.web.multipart.MultipartFile file,java.security.Principal actor) throws java.io.IOException`
 
-## GET /api/admin/equipment/{equipmentId}/disable-impact — 查询停用影响
+查询/表单参数：见方法签名中的注解、参数名及类型；未注解身份参数不作为客户端字段。
 
-**入口**：`CatalogController.disableImpact`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：返回停用设备将影响的未来任务、逾期任务和未结工单。
+### GET /api/admin/equipment/{equipmentId}/attachments
 
-### 请求参数
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:180`
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | equipmentId | Long | 是 | 设备 ID |
+方法签名：`List<AttachmentView> attachments(@PathVariable Long equipmentId)`
 
-### 响应（`DisableImpact`）
+响应类型：`List<AttachmentView>`。
 
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| futureTasks | Array<TaskImpact> | 是 | 未来待执行任务 |
-| overdueTasks | Array<TaskImpact> | 是 | 逾期任务 |
-| openRepairTickets | Array<String> | 是 | 未结工单号 |
+### GET /api/admin/equipment/{equipmentId}/attachments/{attachmentId}
 
-**`TaskImpact` 字段**
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:182`
 
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| id | Long | 是 | 任务 ID |
-| executeDate | LocalDate | 是 | 执行日期 |
-| windowEnd | LocalTime | 是 | 截止时间 |
-| status | String | 是 | 任务状态 |
+方法签名：`org.springframework.http.ResponseEntity<byte[]> attachment(@PathVariable Long equipmentId,@PathVariable Long attachmentId)`
 
----
+响应为二进制内容；具体内容类型按方法实现设置。
 
-## POST /api/admin/equipment/{equipmentId}/disable — 停用设备
+### GET /api/admin/equipment/{equipmentId}/inspection-items
 
-**入口**：`CatalogController.disable`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：停用设备并取消其未来待执行任务。
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:186`
 
-### 请求参数
+方法签名：`List<InspectionItemView> inspectionItems(@PathVariable Long equipmentId)`
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | equipmentId | Long | 是 | 设备 ID |
+响应类型：`List<InspectionItemView>`。
 
-**请求体（`DisableEquipment`）**
+### POST /api/admin/equipment/{equipmentId}/inspection-items
 
-| 字段名 | 类型 | 必填 | 校验规则 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| reason | String | 是 | @NotBlank，最大 1000 | 停用原因 |
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:191`
 
-### 响应（`EquipmentView`）
+方法签名：`@ResponseStatus(HttpStatus.CREATED) InspectionItemView createInspectionItem(@PathVariable Long equipmentId, @Valid @RequestBody CreateInspectionItem input)`
 
-字段同“查询设备列表”。
+请求体类型：`CreateInspectionItem`（字段见本入口类的数据结构）。
 
----
+### GET /api/equipment/lookup
 
-## POST /api/admin/equipment/{equipmentId}/enable — 恢复设备
+源码位置：`backend/src/main/java/com/smartinspect/catalog/CatalogController.java:197`
 
-**入口**：`CatalogController.enable`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：将 DISABLED 设备恢复为启用状态。
+方法签名：`DeviceCard lookup(@RequestParam @NotBlank String code)`
 
-### 请求参数
+响应类型：`DeviceCard`。
+查询/表单参数：见方法签名中的注解、参数名及类型；未注解身份参数不作为客户端字段。
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | equipmentId | Long | 是 | 设备 ID |
+### 本入口类的数据结构
 
-### 响应（`EquipmentView`）
+以下字段为源码 record 组件；未补写源码未提供的语义。
 
-字段同“查询设备列表”。
+- `record StatusEvent(String previousStatus,String newStatus,String actor,String reason,java.time.OffsetDateTime createdAt)`
+- `record WarrantyInput(@Size(max=160) String provider,java.time.LocalDate expiresOn,@Size(max=1000) String notes)`
+- `record WarrantyView(String provider,java.time.LocalDate expiresOn,String notes)`
+- `record AttachmentView(long id,String kind,String name,String uploadedBy,java.time.OffsetDateTime uploadedAt)`
+- `record CreateLocation(@NotBlank @Size(max = 120) String name, Long parentId)`
+- `record LocationView(Long id, String name, Long parentId, String parentName)`
+- `record CreateCategory(@NotBlank @Size(max = 100) String name)`
+- `record CategoryView(Long id, String name)`
+- `record CreateEquipment(@NotBlank @Size(max = 64) String code, @NotBlank @Size(max = 160) String name, @NotNull Long categoryId, @NotNull Long locationId,@NotBlank @Size(max=64) String ownerEmployeeNo)`
+- `record EquipmentView(Long id, String code, String name, String category, String location, String status, String repairStatus,String ownerEmployeeNo)`
+- `record DisableEquipment(@NotBlank @Size(max=1000) String reason)`
+- `record TaskImpact(Long id, java.time.LocalDate executeDate, java.time.LocalTime windowEnd, String status)`
+- `record DisableImpact(List<TaskImpact> futureTasks,List<TaskImpact> overdueTasks,List<String> openRepairTickets)`
+- `record LabelView(String code,String name,String category,String location,String qrPayload)`
+- `record CreateInspectionItem(@NotBlank @Size(max = 160) String name, @NotBlank @Size(max = 500) String standard, int sortOrder)`
+- `record InspectionItemView(Long id, String name, String standard, int sortOrder)`
+- `record DeviceCard(String code, String name, String category, String location, String status, String repairStatus,List<InspectionItemView> inspectionItems)`
 
----
+## KnowledgeController.java
 
-## POST /api/admin/equipment/{equipmentId}/archive — 归档设备
+入口类：`KnowledgeController`；类级路径：`/api/admin/knowledge`。
 
-**入口**：`CatalogController.archive`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：归档已停用且无未结工单的设备。
+### GET /api/admin/knowledge
 
-### 请求参数
+源码位置：`backend/src/main/java/com/smartinspect/catalog/KnowledgeController.java:25`
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | equipmentId | Long | 是 | 设备 ID |
+方法签名：`java.util.List<ArticleView> search(@RequestParam(required=false) String q,@RequestParam(required=false) String type, @RequestParam(required=false) Long categoryId,@RequestParam(defaultValue="false") boolean includeInactive,Authentication actor)`
 
-### 响应（`EquipmentView`）
+响应类型：`java.util.List<ArticleView>`。
+查询/表单参数：见方法签名中的注解、参数名及类型；未注解身份参数不作为客户端字段。
 
-字段同“查询设备列表”。
+### POST /api/admin/knowledge
 
----
+源码位置：`backend/src/main/java/com/smartinspect/catalog/KnowledgeController.java:39`
 
-## GET /api/admin/equipment/{equipmentId}/inspection-items — 查询检查项
+方法签名：`@ResponseStatus(HttpStatus.CREATED) ArticleView create(@Valid @RequestBody ArticleInput input,Authentication actor)`
 
-**入口**：`CatalogController.inspectionItems`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：按排序号返回设备检查项。
+请求体类型：`ArticleInput`（字段见本入口类的数据结构）。
 
-### 请求参数
+### PUT /api/admin/knowledge/{id}
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | equipmentId | Long | 是 | 设备 ID |
+源码位置：`backend/src/main/java/com/smartinspect/catalog/KnowledgeController.java:46`
 
-### 响应（`Array<InspectionItemView>`）
+方法签名：`ArticleView update(@PathVariable Long id,@Valid @RequestBody ArticleInput input,Authentication actor)`
 
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| id | Long | 是 | 检查项 ID |
-| name | String | 是 | 检查项名称 |
-| standard | String | 是 | 检查标准 |
-| sortOrder | Integer | 是 | 排序号 |
+请求体类型：`ArticleInput`（字段见本入口类的数据结构）。
+响应类型：`ArticleView`。
 
----
+### 本入口类的数据结构
 
-## POST /api/admin/equipment/{equipmentId}/inspection-items — 创建检查项
+以下字段为源码 record 组件；未补写源码未提供的语义。
 
-**入口**：`CatalogController.createInspectionItem`
-**鉴权**：需要 `ROLE_ADMIN`
-**描述**：为设备创建检查项。
+- `record ArticleInput(@NotBlank @Size(max=20) String type,Long categoryId,@NotBlank @Size(max=200) String title,@Size(max=500) String keywords,@NotBlank @Size(max=12000) String content,boolean active)`
+- `record ArticleView(Long id,String type,Long categoryId,String category,String title,String keywords,String content,boolean active,String createdBy,OffsetDateTime updatedAt)`
 
-### 请求参数
+## OpenApiController.java
 
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Path | equipmentId | Long | 是 | 设备 ID |
+入口类：`OpenApiController`；类级路径：`/api/open/v1`。
 
-**请求体（`CreateInspectionItem`）**
+### GET /api/open/v1/equipment
 
-| 字段名 | 类型 | 必填 | 校验规则 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| name | String | 是 | @NotBlank，最大 160 | 检查项名称 |
-| standard | String | 是 | @NotBlank，最大 500 | 检查标准 |
-| sortOrder | Integer | 是 | - | 排序号 |
+源码位置：`backend/src/main/java/com/smartinspect/catalog/OpenApiController.java:13`
 
-### 响应（`InspectionItemView`）
+方法签名：`List<DeviceView> equipment()`
 
-字段同“查询检查项”。
+响应类型：`List<DeviceView>`。
 
----
+### 本入口类的数据结构
 
-## GET /api/equipment/lookup — 按编号查询启用设备
+以下字段为源码 record 组件；未补写源码未提供的语义。
 
-**入口**：`CatalogController.lookup`
-**鉴权**：需要登录
-**描述**：按编号查询 ENABLED 设备及其检查项，常用于扫码。
+- `record DeviceView(String code,String name,String category,String location,String status)`
 
-### 请求参数
-
-| 位置 | 参数名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| Query | code | String | 是 | 设备编号，@NotBlank |
-
-### 响应（`DeviceCard`）
-
-| 字段名 | 类型 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| code | String | 是 | 设备编号 |
-| name | String | 是 | 设备名称 |
-| category | String | 是 | 分类名称 |
-| location | String | 是 | 位置名称 |
-| status | String | 是 | 设备状态 |
-| repairStatus | String | 是 | 维修状态 |
-| inspectionItems | Array<InspectionItemView> | 是 | 检查项列表，字段同“查询检查项” |

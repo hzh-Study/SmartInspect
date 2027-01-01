@@ -1,26 +1,47 @@
 service: SmartInspect
 display_name: 智巡云 SmartInspect
-domain: 单企业园区设备巡检与维修
+domain: 园区设备巡检与维修
 role: domain
 repo: null # TODO: repo URL
 owners: [] # TODO: owner team
 upstreams:
   - 微信小程序
   - Web 管理端
-downstreams: []
+  - 获授权的开放 API 客户端
+downstreams:
+  - PostgreSQL
+  - SeaweedFS S3 对象存储
+  - 微信订阅消息服务（可选）
+  - Webhook 接收方（可选）
+  - AI 模型服务（可选）
 owned_data:
   - app_user
   - app_user_role
+  - enterprise
+  - department
+  - custom_role
+  - custom_role_permission
+  - custom_role_department
+  - custom_role_location
+  - app_user_custom_role
+  - administrator_guard
   - account_audit
+  - enterprise_api_credential
+  - operation_audit
   - facility_location
+  - facility_location_path
   - device_category
   - equipment
   - inspection_item
+  - equipment_status_event
+  - equipment_attachment
+  - knowledge_article
   - inspection_plan
   - plan_equipment
   - inspection_task
   - task_item_snapshot
   - schedule_failure
+  - inspection_task_transfer
   - inspection_submission
   - inspection_submission_item
   - inspection_submission_photo
@@ -31,20 +52,29 @@ owned_data:
   - repair_event
   - repair_work
   - repair_work_photo
+  - repair_work_material
   - staged_work_photo
+  - message_subscription
+  - notification_outbox
+  - webhook_subscription
+  - webhook_delivery
+  - subscription_plan
+  - ai_usage_event
+  - billing_invoice
+  - ai_vision_submission
 published_events: []
 consumed_events: []
 capabilities:
-  - 设备台账治理
-  - 巡检计划与任务生成
-  - 离线巡检与幂等提交
-  - 异常处置与报修衔接
-  - 报修维修闭环
-  - 账号权限与责任交接
-  - 运营统计与演示数据
+  - 企业组织与权限管理
+  - 设备台账与检查标准维护
+  - 巡检计划、任务排程与转派
+  - 离线巡检提交与幂等同步
+  - 异常跟进与维修工单闭环
+  - 通知、Webhook 与外部协同
+  - 知识库、AI 辅助与用量管理
 status_entities:
-  - app_user
-  - equipment
-  - inspection_plan
   - inspection_task
   - repair_order
+  - webhook_delivery
+  - notification_outbox
+  - ai_vision_submission
