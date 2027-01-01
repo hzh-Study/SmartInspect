@@ -222,10 +222,36 @@
       "started_at": "2026-12-29T14:29:55.866Z",
       "status": "blocked",
       "trigger": "user_command"
+    },
+    {
+      "actor": {
+        "user_name": "SmartInspect Developer",
+        "user_name_source": "git_config_local_user_name"
+      },
+      "artifacts": [],
+      "attempt": 8,
+      "checkpoint": {
+        "base_commit": "c614f07506a47e2535c3bb0349512f8b3582bace",
+        "code_resolution": "unavailable",
+        "head_commit": "c614f07506a47e2535c3bb0349512f8b3582bace",
+        "working_tree_dirty": true
+      },
+      "command": "apply",
+      "end_reason": "apply_state_missing",
+      "ended_at": "2027-01-01T09:32:18.991Z",
+      "entry_id": "entry-f633588a3d2480bf",
+      "helixharness_version": "1.2.3",
+      "platform": "codex",
+      "quality": {},
+      "session_hash": "session-2765216e385467273171f5dba0dfb731",
+      "stage_kind": "coding",
+      "started_at": "2027-01-01T09:30:09.125Z",
+      "status": "blocked",
+      "trigger": "user_command"
     }
   ],
   "feature": "smartinspect-v2",
-  "last_updated": "2026-12-29T14:37:13.107Z",
+  "last_updated": "2027-01-01T09:32:18.991Z",
   "project": {
     "name": "SmartInspect-v2"
   },

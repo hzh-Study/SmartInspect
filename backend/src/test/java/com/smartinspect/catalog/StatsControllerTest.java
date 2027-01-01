@@ -29,15 +29,16 @@ class StatsControllerTest {
  @Test void monthlyStatsMatchAcceptanceRatios() throws Exception {
   MockHttpSession admin=login("admin","Admin-Password-2026!","ADMIN");
   DeviceCategory cat=categories.save(new DeviceCategory("Stats Pump"));FacilityLocation loc=locations.save(new FacilityLocation("Stats B2",null));Equipment device=equipment.save(new Equipment("STATS-001","Stats pump",cat,loc));items.save(new InspectionItem(device,"Noise","Quiet",1));
-  LocalDate start=LocalDate.now().withDayOfMonth(1); InspectionPlan plan=plans.save(new InspectionPlan("Stats plan","DAILY","1,2,3,4,5,6,7",start,null,LocalTime.of(8,0),LocalTime.of(23,59),"inspector"));plan.addDevice(device);plans.save(plan);
+  LocalDate start=LocalDate.now().minusMonths(1).withDayOfMonth(1); InspectionPlan plan=plans.save(new InspectionPlan("Stats plan","DAILY","1,2,3,4,5,6,7",start,null,LocalTime.of(8,0),LocalTime.of(23,59),"inspector"));plan.addDevice(device);plans.save(plan);
   for(int day=1;day<=8;day++){InspectionTask t=new InspectionTask(plan,device,start.withDayOfMonth(day));t.addItem("Noise","Quiet",1);t.complete(false,null);tasks.save(t);}
   InspectionTask late=new InspectionTask(plan,device,start.withDayOfMonth(9));late.addItem("Noise","Quiet",1);late.complete(true,"补交");tasks.save(late);
   InspectionTask pending=new InspectionTask(plan,device,start.withDayOfMonth(10));pending.addItem("Noise","Quiet",1);tasks.save(pending);
   InspectionTask cancelled=new InspectionTask(plan,device,start.withDayOfMonth(11));cancelled.addItem("Noise","Quiet",1);cancelled.cancel("演示","admin");tasks.save(cancelled);
   InspectionTask delayed=new InspectionTask(plan,device,start.withDayOfMonth(12));delayed.addItem("Noise","Quiet",1);delayed.markSystemDelayed();tasks.save(delayed);
   InspectionTask future=new InspectionTask(plan,device,start.plusMonths(1).withDayOfMonth(1));future.addItem("Noise","Quiet",1);tasks.save(future);
-  com.smartinspect.repairs.RepairOrder assigned=new com.smartinspect.repairs.RepairOrder("STATS-R-001",device,"admin","noise",null,java.time.OffsetDateTime.now());assigned.assign("inspector");repairs.save(assigned);
-  com.smartinspect.repairs.RepairOrder active=new com.smartinspect.repairs.RepairOrder("STATS-R-002",device,"admin","vibration",null,java.time.OffsetDateTime.now());active.assign("inspector");active.accept();repairs.save(active);
+  var repairCreatedAt=start.plusDays(1).atStartOfDay(java.time.ZoneId.of("Asia/Shanghai")).toOffsetDateTime();
+  com.smartinspect.repairs.RepairOrder assigned=new com.smartinspect.repairs.RepairOrder("STATS-R-001",device,"admin","noise",null,repairCreatedAt);assigned.assign("inspector");repairs.save(assigned);
+  com.smartinspect.repairs.RepairOrder active=new com.smartinspect.repairs.RepairOrder("STATS-R-002",device,"admin","vibration",null,repairCreatedAt);active.assign("inspector");active.accept();repairs.save(active);
   mvc.perform(get("/api/admin/stats").param("from",start.toString()).param("to",start.withDayOfMonth(start.lengthOfMonth()).toString()).session(admin)).andExpect(status().isOk())
    .andExpect(jsonPath("$.dueTasks").value(10)).andExpect(jsonPath("$.onTimeTasks").value(8)).andExpect(jsonPath("$.lateTasks").value(1)).andExpect(jsonPath("$.missedTasks").value(2)).andExpect(jsonPath("$.notSubmittedTasks").value(1))
    .andExpect(jsonPath("$.completionRate").value(90.0)).andExpect(jsonPath("$.onTimeRate").value(80.0)).andExpect(jsonPath("$.missedRate").value(20.0)).andExpect(jsonPath("$.systemDelayedTasks").value(1))

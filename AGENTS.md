@@ -7,11 +7,12 @@
 ## 目录导航
 
 - [项目约束](docs/harness/index.md) 收录已确认的规则和检查入口。
-- [知识库](docs/knowledge/index.md) 说明项目目标、扫描技术基线及运行和测试计划.[PLACEHOLDER]
+- [知识库](docs/knowledge/index.md) 说明项目目标、扫描技术基线及运行和测试计划。
 - [业务不变量](docs/harness/invariants/biz.md) 记录已确认业务约束及来源。
 - [架构约束](docs/harness/architecture/index.md) 记录模块化单体、数据源和通信现状。
 - `docs/specs/active/<feature>/` 存放当前需求。Propose 生成 `spec.md` 与 `tasks.md`，Apply 生成 `verify-report.md`。
 - `docs/specs/completed/<feature>/` 存放通过 Archive 门禁的三份工件。
+- `docs/specs/retired/<feature>/` 保存停止或待重开的历史工作流；这不代表通过 Helix Archive，也不代表功能交付证据齐全。
 - [检查与评审](docs/hooks/index.md) 说明写后检查、工作流门禁和代码评审清单。
 
 ## 关键约束速览
